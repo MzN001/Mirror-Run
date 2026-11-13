@@ -1,0 +1,984 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MirrorRun
+{
+    public class Game : MonoBehaviour
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            if (FindAnyObjectByType<Game>() == null) new GameObject("MirrorRun").AddComponent<Game>();
+        }
+
+        enum St { Intro, Title, Play, Dead, Win, Interlude, Ending, Results }
+        St st;
+        bool paused;
+
+        Camera cam; float baseSize; Vector3 camBase;
+        int li; LevelDef L; Sim sim; Transform root;
+        WorldView topV, botV; SiblingView minaV, eliV; ThreadView thread;
+        Fx fx;
+        SpriteRenderer seamLine, seamGlow, vignette;
+        LineRenderer bolt; float boltA;
+
+        AudioSource mTop, mBot, mTog, rain; readonly List<AudioSource> pool = new List<AudioSource>(); int poolI;
+        float heartT, togVol, rainTarget;
+
+        float runTime, finalTime, bestTime; int deaths, levelDeaths; bool timing;
+        readonly HashSet<int> shardsGot = new HashSet<int>();
+        int totalShards;
+
+        float shake, flash; Color flashCol = Color.white;
+        float fade = 1f, split = 0f, titleA, bannerT = 99, hintA;
+        string bannerText = "";
+        float acc; bool jumpLatch;
+        float stormT = 3f;
+
+        string[] interLines; float interT; int interIdx;
+        float endA1, endA2, endA3, resultsA;
+
+        GUIStyle sBig, sMid, sSmall, sHud;
+        Texture2D white;
+
+        // dialogue
+        AudioSource voiceM, voiceE;
+        Line subLine; float subA, subTarget;
+        Coroutine sayCo; bool speaking; float lastCall = -99; int callAlt;
+        readonly Dictionary<string, AudioClip> voiceCache = new Dictionary<string, AudioClip>();
+
+        // prologue
+        bool prologue; float proA, proTug, proFlash, proT, proLook;
+
+        // ------------------------------------------------------------------ setup
+        void Start()
+        {
+            Application.targetFrameRate = 120;
+            Art.Init();
+            Synth.Init();
+            white = Texture2D.whiteTexture;
+
+            cam = Camera.main;
+            if (cam == null) { var cgo = new GameObject("Main Camera"); cgo.tag = "MainCamera"; cam = cgo.AddComponent<Camera>(); cgo.AddComponent<AudioListener>(); }
+            cam.orthographic = true; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black;
+            cam.transform.position = camBase = new Vector3(0, 0, -10);
+            cam.transform.rotation = Quaternion.identity;
+            if (FindAnyObjectByType<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
+
+            vignette = Art.Quad("vignette", cam.transform, Art.Vignette, Color.white, Vector2.zero, Vector2.one, 90);
+            vignette.transform.localPosition = new Vector3(0, 0, 5);
+
+            seamGlow = Art.Quad("seamGlow", transform, Art.Glow, new Color(0.9f, 0.8f, 1f, 0.3f), Vector2.zero, new Vector2(46, 0.9f), 15, true);
+            seamLine = Art.Quad("seam", transform, Art.Px, new Color(1f, 0.95f, 1f, 0.6f), Vector2.zero, new Vector2(46, 0.05f), 16, true);
+
+            var bgo = new GameObject("Bolt"); bgo.transform.SetParent(transform, false);
+            bolt = bgo.AddComponent<LineRenderer>(); bolt.sharedMaterial = Art.AddMat; bolt.sortingOrder = 40;
+            bolt.positionCount = 0; bolt.widthMultiplier = 0.16f; bolt.useWorldSpace = true;
+
+            fx = new Fx(transform);
+            thread = ThreadView.Create(transform);
+
+            mTop = Src(Synth.MusicTop, true); mBot = Src(Synth.MusicBot, true); mTog = Src(Synth.MusicTog, true);
+            rain = Src(Synth.Rain, true);
+            for (int i = 0; i < 14; i++) pool.Add(Src(null, false));
+
+            // Voices: Mina dry and close; Eli far away, with a cold reverb.
+            voiceM = gameObject.AddComponent<AudioSource>(); voiceM.playOnAwake = false;
+            var eg = new GameObject("EliVoice"); eg.transform.SetParent(transform, false);
+            voiceE = eg.AddComponent<AudioSource>(); voiceE.playOnAwake = false;
+            var rev = eg.AddComponent<AudioReverbFilter>(); rev.reverbPreset = AudioReverbPreset.Hallway;
+
+            foreach (var lv in Levels.All) totalShards += new Sim(lv).top.shardCount + new Sim(lv).bot.shardCount;
+            bestTime = PlayerPrefs.GetFloat("mr_best", 0);
+
+            StartCoroutine(PrologueSeq());
+        }
+
+        // ------------------------------------------------------------------ dialogue
+        AudioClip Voice(string id)
+        {
+            if (!voiceCache.TryGetValue(id, out var c)) { c = Resources.Load<AudioClip>("Voice/" + id); voiceCache[id] = c; }
+            return c;
+        }
+
+        void Say(string scene, float delay = 0f)
+        {
+            if (!Story.Scenes.ContainsKey(scene)) return;
+            if (sayCo != null) StopCoroutine(sayCo);
+            voiceM.Stop(); voiceE.Stop();
+            sayCo = StartCoroutine(SayRoutine(Story.Scenes[scene], delay));
+        }
+
+        IEnumerator SayAndWait(string scene)
+        {
+            Say(scene);
+            yield return null;
+            while (speaking) yield return null;
+        }
+
+        IEnumerator SayRoutine(Line[] lines, float delay)
+        {
+            speaking = true;
+            if (delay > 0) yield return Wait(delay);
+            foreach (var l in lines)
+            {
+                subLine = l; subTarget = 1;
+                var clip = Voice(l.id);
+                float len = 1.2f + l.text.Length * 0.055f;
+                if (clip != null) { (l.eli ? voiceE : voiceM).PlayOneShot(clip, 1f); len = clip.length + 0.15f; }
+                yield return Wait(len);
+                subTarget = 0;
+                yield return Wait(l.pause);
+            }
+            speaking = false;
+            sayCo = null;
+        }
+
+        void CallOut(bool eliFell)
+        {
+            if (Time.time - lastCall < 7f) return;
+            lastCall = Time.time; callAlt++;
+            Say(eliFell ? (callAlt % 2 == 0 ? "eli_fell" : "eli_fell2") : (callAlt % 2 == 0 ? "mina_fell" : "mina_fell2"), 0.15f);
+        }
+
+        // ------------------------------------------------------------------ prologue
+        // How they were separated: a storm, a window, and two kids pulling opposite ways.
+        IEnumerator PrologueSeq()
+        {
+            prologue = true; st = St.Intro;
+            FitCamera(); cam.orthographicSize = baseSize;
+            LoadLevel(0);
+            split = 0; fade = 0; proA = 0; proTug = 0; proLook = 0;
+            rain.volume = 0; rain.Play();
+            bool skip = false;
+            IEnumerator Beat(string scene, float tug, float look)
+            {
+                Say(scene);
+                yield return null;
+                float t0 = proTug, l0 = proLook;
+                for (float t = 0; speaking && !skip; t += Time.deltaTime)
+                {
+                    proTug = Mathf.Lerp(t0, tug, Mathf.SmoothStep(0, 1, t / 0.8f));
+                    proLook = Mathf.Lerp(l0, look, Mathf.SmoothStep(0, 1, t / 0.5f));
+                    if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Escape)) skip = true;
+                    yield return null;
+                }
+            }
+            for (float t = 0; t < 1.2f; t += Time.deltaTime) { proA = t / 1.2f; rain.volume = t * 0.4f; yield return null; }
+            yield return Beat("pro1", 0f, 0f);
+            if (!skip) { proFlash = 0.6f; Sfx(Synth.Thunder, 0.35f, 1.2f); yield return Wait(0.6f); }
+            if (!skip) yield return Beat("pro2", 0.35f, 1f);
+            if (!skip) yield return Beat("pro3", 0.65f, 0f);
+            if (!skip) yield return Beat("pro4", 0.9f, 1f);
+            if (!skip) yield return Beat("pro5", 1.0f, 0f);
+            if (sayCo != null) StopCoroutine(sayCo);
+            speaking = false; subTarget = 0;
+            prologue = false; proA = 0;
+            yield return IntroSeq(true);
+        }
+
+        AudioSource Src(AudioClip c, bool loop)
+        {
+            var s = gameObject.AddComponent<AudioSource>();
+            s.clip = c; s.loop = loop; s.playOnAwake = false; s.volume = 0;
+            return s;
+        }
+
+        void Sfx(AudioClip c, float vol = 1f, float pitch = 1f)
+        {
+            if (c == null) return;
+            var s = pool[poolI]; poolI = (poolI + 1) % pool.Count;
+            s.pitch = pitch; s.PlayOneShot(c, vol); s.volume = 1;
+        }
+
+        void StartMusic()
+        {
+            double t = AudioSettings.dspTime + 0.1;
+            foreach (var s in new[] { mTop, mBot, mTog }) { s.volume = 0; s.PlayScheduled(t); }
+        }
+
+        void FitCamera()
+        {
+            float aspect = Mathf.Max(0.5f, (float)Screen.width / Mathf.Max(1, Screen.height));
+            baseSize = Mathf.Max(9.7f, (LevelDef.W / 2f + 0.6f) / aspect);
+        }
+
+        // ------------------------------------------------------------------ levels
+        void LoadLevel(int i)
+        {
+            li = i; L = Levels.All[i];
+            if (root) Destroy(root.gameObject);
+            thread.ClearPulses();
+            root = new GameObject("Level " + (i + 1)).transform;
+            sim = new Sim(L);
+            if (shardsGot.Contains(i)) sim.ConsumeShards();
+            topV = WorldView.Create(root, sim.top, false, L, 1000 + i * 7);
+            botV = WorldView.Create(root, sim.bot, true, L, 1000 + i * 7);
+            minaV = SiblingView.Create(topV.transform, sim.mina, false);
+            eliV = SiblingView.Create(botV.transform, sim.eli, true);
+            thread.Bind(minaV, eliV);
+            thread.alphaMul = 1; thread.whiten = 0; thread.extraWidth = 0;
+            acc = 0; jumpLatch = false;
+            rainTarget = L.storm ? 0.45f : 0f;
+
+            int th = Synth.ThemeForLevel(i);
+            if (th != Synth.CurrentTheme)
+            {
+                foreach (var s in new[] { mTop, mBot, mTog }) s.Stop();
+                Synth.SetTheme(th);
+                mTop.clip = Synth.MusicTop; mBot.clip = Synth.MusicBot; mTog.clip = Synth.MusicTog;
+                if (st != St.Intro) StartMusic();
+            }
+        }
+
+        void ShowBanner()
+        {
+            bannerText = (li + 1) + "  ·  " + L.name;
+            bannerT = 0; hintA = 1;
+        }
+
+        // ------------------------------------------------------------------ sequences
+        IEnumerator IntroSeq(bool fromPrologue = false)
+        {
+            st = St.Intro;
+            FitCamera(); cam.orthographicSize = baseSize;
+            deaths = 0; levelDeaths = 0; runTime = 0; timing = false; shardsGot.Clear();
+            endA1 = endA2 = endA3 = resultsA = 0; interIdx = 0;
+            LoadLevel(0);
+            Vector2 ms = sim.mina.p, es = sim.eli.p;
+            sim.mina.p.x = 15.72f; sim.eli.p.x = 16.28f; sim.mina.face = 1; sim.eli.face = -1;
+            fade = 0; split = 0; titleA = 0;
+            if (!fromPrologue)
+            {
+                rain.volume = 0; rain.Play();
+                for (float t = 0; t < 1.1f; t += Time.deltaTime) { rain.volume = t * 0.5f; yield return null; }
+            }
+
+            // lightning splits the world
+            Sfx(Synth.Thunder, 1f); flash = 1f; shake = 0.7f; Bolt(new Vector3(-20, 0), new Vector3(20, 0), 0.5f, true);
+            StartMusic();
+            for (float t = 0; t < 1f; t += Time.deltaTime)
+            {
+                float k = 1 - Mathf.Pow(1 - Mathf.Clamp01(t / 1f), 3);
+                split = k;
+                sim.mina.p.x = Mathf.Lerp(15.72f, ms.x, k);
+                sim.eli.p.x = Mathf.Lerp(16.28f, es.x, k);
+                yield return null;
+            }
+            split = 1;
+            sim.mina.p = ms; sim.eli.p = es;
+            minaV.Squash(1.3f, 0.75f); eliV.Squash(1.3f, 0.75f);
+            st = St.Title;
+            rainTarget = 0.12f;
+            Say("intro", 0.6f);
+        }
+
+        void BeginPlay()
+        {
+            st = St.Play;
+            timing = true;
+            ShowBanner();
+            rainTarget = 0f;
+            if (!speaking) Say("L1", 1.0f);
+            else StartCoroutine(SayAfterCurrent("L1"));
+        }
+
+        IEnumerator SayAfterCurrent(string scene)
+        {
+            while (speaking) yield return null;
+            Say(scene, 0.4f);
+        }
+
+        IEnumerator DeathSeq(SimEvent e)
+        {
+            st = St.Dead; deaths++; levelDeaths++;
+            var v = e.eli ? eliV : minaV;
+            Vector3 wp = v.CenterWorld;
+            Sfx(Synth.Death, 0.9f, e.eli ? 0.8f : 1.1f);
+            shake = 0.45f; flash = 0.45f; flashCol = new Color(1f, 0.9f, 0.9f);
+            fx.Burst(wp, v.accent, 30, 7f, 0.15f);
+            v.gameObject.SetActive(false);
+            CallOut(e.eli);
+            for (int i = 0; i < 24; i++) fx.Spark(thread.Eval(i / 23f), Color.Lerp(new Color(1, .75f, .4f), new Color(.4f, .85f, 1f), i / 23f));
+            thread.alphaMul = 0;
+            yield return Wait(0.75f);
+            flash = 0.3f; flashCol = Color.white;
+            LoadLevel(li);
+            st = St.Play;
+        }
+
+        IEnumerator WinSeq()
+        {
+            st = St.Win;
+            Sfx(Synth.Win, 0.9f);
+            thread.SendPulse(false, Color.white); thread.SendPulse(true, Color.white);
+            fx.Burst(minaV.CenterWorld, Pal.MinaAccent, 18, 4f, 0.12f);
+            fx.Burst(eliV.CenterWorld, Pal.EliAccent, 18, 4f, 0.12f);
+            topV.exitGlow = botV.exitGlow = 1;
+            if (L.final) { yield return EndingSeq(); yield break; }
+            if (li == 0) { Say("L1_win", 0.3f); yield return Wait(0.4f); while (speaking) yield return null; }
+            yield return Wait(1.0f);
+            yield return Fade(1, 0.45f);
+            var prev = L;
+            if (prev.memory != null) yield return InterludeSeq(prev.memory);
+            levelDeaths = 0;
+            LoadLevel(li + 1);
+            ShowBanner();
+            st = St.Play;
+            Say("L" + (li + 1), 0.9f);
+            yield return Fade(0, 0.45f);
+        }
+
+        IEnumerator InterludeSeq(string[] lines)
+        {
+            st = St.Interlude;
+            interLines = lines; interT = 0; interIdx++;
+            Say(Story.MemoryScene(interIdx), 2.6f);
+            float done = 99f;
+            while (true)
+            {
+                interT += Time.deltaTime;
+                if (interT > 3f && !speaking && done > 50) done = interT;
+                if (interT > done + 1.5f || (interT > 1.6f && AnyPress())) break;
+                yield return null;
+            }
+            interT = Mathf.Min(interT, 7f);
+            for (float t = 0; t < 0.5f; t += Time.deltaTime) { interT = Mathf.Max(interT, 7f) + Time.deltaTime; yield return null; }
+            interLines = null;
+        }
+
+        IEnumerator EndingSeq()
+        {
+            st = St.Ending;
+            timing = false; finalTime = runTime;
+            float s0 = cam.orthographicSize;
+            for (float t = 0; t < 2f; t += Time.deltaTime)
+            {
+                cam.orthographicSize = Mathf.Lerp(s0, 4.4f, Mathf.SmoothStep(0, 1, t / 2f));
+                yield return null;
+            }
+            topV.OpenCrack(); botV.OpenCrack();
+            Sfx(Synth.Lantern, 0.9f, 0.8f);
+            Vector2 m0 = sim.mina.p, e0 = sim.eli.p;
+            sim.mina.face = 1; sim.eli.face = -1;
+            for (float t = 0; t < 2.4f; t += Time.deltaTime)
+            {
+                float k = Mathf.SmoothStep(0, 1, t / 2.4f);
+                sim.mina.p = new Vector2(Mathf.Lerp(m0.x, 15.75f, k), Mathf.Lerp(m0.y, 0.62f, k));
+                sim.eli.p = new Vector2(Mathf.Lerp(e0.x, 16.25f, k), Mathf.Lerp(e0.y, 0.62f, k));
+                thread.whiten = k; thread.extraWidth = k * 0.06f;
+                yield return null;
+            }
+            // the thread is no longer needed
+            for (int i = 0; i < 3; i++) { thread.SendPulse(i % 2 == 0, Color.white); Sfx(Synth.Pulse, 0.7f, 1 + i * 0.2f); yield return Wait(0.35f); }
+            Sfx(Synth.Win, 1f, 0.75f);
+            flash = 1f; flashCol = Color.white; shake = 0.2f;
+            for (int i = 0; i < 40; i++) fx.Spark(thread.Eval(i / 39f), Color.white);
+            fx.Burst(new Vector3(0, 0), Color.white, 50, 6f, 0.18f);
+            thread.alphaMul = 0;
+            minaV.Flash(); eliV.Flash();
+            for (float t = 0; t < 2.5f; t += Time.deltaTime)
+            {
+                float k = Mathf.SmoothStep(0, 1, t / 2.5f);
+                topV.blend = botV.blend = k;
+                yield return null;
+            }
+            yield return SayAndWait("end1");
+            StartCoroutine(FadeVal(v => endA1 = v, 1.0f));
+            yield return SayAndWait("end2");
+            StartCoroutine(FadeVal(v => endA2 = v, 1.0f));
+            yield return SayAndWait("end3");
+            yield return SayAndWait("end4");
+            yield return Wait(1.2f);
+            if (shardsGot.Count >= totalShards)
+            {
+                StartCoroutine(FadeVal(v => endA3 = v, 1.2f));
+                yield return SayAndWait("secret");
+                yield return Wait(1.5f);
+            }
+            if (bestTime <= 0 || finalTime < bestTime) { bestTime = finalTime; PlayerPrefs.SetFloat("mr_best", bestTime); PlayerPrefs.Save(); }
+            st = St.Results;
+            for (float t = 0; t < 1f; t += Time.deltaTime) { resultsA = t; yield return null; }
+            resultsA = 1;
+        }
+
+        IEnumerator Wait(float s) { for (float t = 0; t < s; t += Time.deltaTime) yield return null; }
+        IEnumerator FadeVal(System.Action<float> set, float s)
+        {
+            for (float t = 0; t < s; t += Time.deltaTime) { set(t / s); yield return null; }
+            set(1);
+        }
+        IEnumerator Fade(float to, float s)
+        {
+            float from = fade;
+            for (float t = 0; t < s; t += Time.deltaTime) { fade = Mathf.Lerp(from, to, t / s); yield return null; }
+            fade = to;
+        }
+
+        // ------------------------------------------------------------------ input
+        static bool Left() => Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A) || Input.GetAxisRaw("Horizontal") < -0.4f;
+        static bool Right() => Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) || Input.GetAxisRaw("Horizontal") > 0.4f;
+        static bool JumpDown() => Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.Z) || Input.GetKeyDown(KeyCode.JoystickButton0);
+        static bool JumpHeld() => Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.Z) || Input.GetKey(KeyCode.JoystickButton0);
+        static bool AnyPress() => Input.anyKeyDown;
+
+        // ------------------------------------------------------------------ frame
+        void Update()
+        {
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            if (st != St.Ending && st != St.Results) { FitCamera(); cam.orthographicSize = baseSize; }
+
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (st == St.Play || st == St.Title) paused = !paused;
+                else if (st == St.Results) Application.Quit();
+            }
+            if (paused)
+            {
+                if (Input.GetKeyDown(KeyCode.Q)) Application.Quit();
+                if (Input.GetKeyDown(KeyCode.R) && st == St.Play) { paused = false; LoadLevel(li); }
+                Feedback(dt);
+                return;
+            }
+
+            switch (st)
+            {
+                case St.Title:
+                    titleA = Mathf.MoveTowards(titleA, 1, dt * 1.5f);
+                    if (AnyPress() && !Input.GetKeyDown(KeyCode.Escape)) BeginPlay();
+                    break;
+                case St.Play:
+                    titleA = Mathf.MoveTowards(titleA, 0, dt * 2f);
+                    if (timing) runTime += dt;
+                    if (JumpDown()) jumpLatch = true;
+                    if (Input.GetKeyDown(KeyCode.R)) { LoadLevel(li); break; }
+                    if (Input.GetKeyDown(KeyCode.F2) && !L.final) { StartCoroutine(WinSeq()); break; } // demo safety: skip level
+                    float x = (Right() ? 1 : 0) - (Left() ? 1 : 0);
+                    if (Mathf.Abs(x) > 0.1f || jumpLatch) hintA = Mathf.MoveTowards(hintA, 0, dt * 0.12f);
+                    acc += dt;
+                    const float step = 1f / 120f;
+                    while (acc >= step && st == St.Play)
+                    {
+                        sim.Step(step, x, jumpLatch, JumpHeld());
+                        jumpLatch = false;
+                        acc -= step;
+                        HandleEvents();
+                    }
+                    break;
+                case St.Results:
+                    if (resultsA >= 1 && Input.GetKeyDown(KeyCode.R)) StartCoroutine(IntroSeq());
+                    break;
+            }
+            bannerT += dt;
+            Feedback(dt);
+        }
+
+        void HandleEvents()
+        {
+            foreach (var e in sim.events)
+            {
+                var v = e.eli ? eliV : minaV;
+                var wv = e.eli ? botV : topV;
+                Vector3 wp = wv.transform.TransformPoint(e.pos);
+                Vector3 feet = wv.transform.TransformPoint(new Vector3(e.pos.x, e.pos.y - Body.HH, 0));
+                switch (e.type)
+                {
+                    case Ev.Jump:
+                        Sfx(e.eli ? Synth.JumpE : Synth.JumpM, 0.45f, Random.Range(0.95f, 1.05f));
+                        v.Squash(0.75f, 1.3f);
+                        fx.Dust(feet, e.eli, 4);
+                        break;
+                    case Ev.Land:
+                        Sfx(Synth.Land, 0.25f, e.eli ? 0.8f : 1.1f);
+                        v.Squash(1.25f, 0.8f);
+                        fx.Dust(feet, e.eli, 3);
+                        break;
+                    case Ev.HardLand:
+                        Sfx(Synth.Land, 0.5f, e.eli ? 0.75f : 1f);
+                        v.Squash(1.45f, 0.65f);
+                        fx.Dust(feet, e.eli, 8);
+                        shake = Mathf.Max(shake, 0.12f);
+                        thread.SendPulse(e.eli, e.eli ? Pal.EliAccent : Pal.MinaAccent);
+                        break;
+                    case Ev.Lever:
+                        Sfx(Synth.Lever, 0.8f);
+                        Sfx(Synth.Gate, 0.7f);
+                        Sfx(Synth.Pulse, 0.5f);
+                        thread.SendPulse(e.eli, e.eli ? Pal.EliAccent : Pal.MinaAccent);
+                        fx.Burst(wp, e.eli ? Pal.EliAccent : Pal.MinaAccent, 12, 3f, 0.1f);
+                        shake = Mathf.Max(shake, 0.15f);
+                        break;
+                    case Ev.Lantern:
+                        Sfx(Synth.Lantern, 0.9f);
+                        Sfx(Synth.Pulse, 0.5f);
+                        thread.SendPulse(e.eli, e.eli ? Pal.EliAccent : Pal.MinaAccent);
+                        fx.Burst(wp, e.eli ? Pal.EliAccent : Pal.MinaAccent, 20, 3f, 0.14f);
+                        break;
+                    case Ev.Rift:
+                        Sfx(Synth.Rift, 1f);
+                        flash = 0.8f; flashCol = Pal.Rift; shake = 0.35f;
+                        thread.synced = !sim.mirror;
+                        fx.Burst(wp, Pal.Rift, 40, 6f, 0.16f);
+                        thread.SendPulse(false, Color.white); thread.SendPulse(true, Color.white);
+                        bannerText = sim.mirror ? "the mirror returns" : "the worlds align"; bannerT = 0;
+                        if (!sim.mirror) Say("rift", 0.5f);
+                        break;
+                    case Ev.Shard:
+                        Sfx(Synth.Shard, 0.8f);
+                        shardsGot.Add(li);
+                        fx.Burst(wp, Color.white, 16, 3f, 0.1f);
+                        thread.SendPulse(e.eli, Color.white);
+                        break;
+                    case Ev.CrumbleStart:
+                        Sfx(Synth.Crumble, 0.15f, Random.Range(1.2f, 1.5f));
+                        break;
+                    case Ev.CrumbleFall:
+                        Sfx(Synth.Crumble, 0.35f, Random.Range(0.8f, 1f));
+                        fx.Debris(wp, e.eli ? Pal.EliTile : Pal.MinaTile, e.eli);
+                        break;
+                    case Ev.Death:
+                        StartCoroutine(DeathSeq(e));
+                        break;
+                    case Ev.Win:
+                        StartCoroutine(WinSeq());
+                        break;
+                }
+            }
+            sim.events.Clear();
+            if (topV) topV.exitGlow = Mathf.MoveTowards(topV.exitGlow, sim.mina.onExit ? 1 : 0, 0.05f);
+            if (botV) botV.exitGlow = Mathf.MoveTowards(botV.exitGlow, sim.eli.onExit ? 1 : 0, 0.05f);
+        }
+
+        void Feedback(float dt)
+        {
+            // closeness drives the thread, heartbeat and the "together" music layer
+            float dist = sim != null ? Mathf.Abs(sim.mina.p.x - sim.eli.p.x) : 30;
+            float close = 1 - Mathf.Clamp01(dist / 24f);
+            thread.closeness = Mathf.Lerp(thread.closeness, close, dt * 6);
+            thread.synced = sim != null && !sim.mirror;
+
+            bool playing = st == St.Play || st == St.Title || st == St.Win || st == St.Dead;
+            heartT -= dt;
+            if (heartT <= 0 && (playing || st == St.Ending))
+            {
+                heartT = Mathf.Lerp(1.15f, 0.55f, thread.closeness);
+                if (st == St.Ending) heartT = 0.6f;
+                Sfx(Synth.Heart, Mathf.Lerp(0.12f, 0.55f, thread.closeness));
+                thread.beat = 1;
+            }
+
+            float musicMul = (st == St.Interlude ? 0.45f : 1f) * (speaking ? 0.6f : 1f);
+            subA = Mathf.MoveTowards(subA, subTarget, dt * 4f);
+            proFlash = Mathf.MoveTowards(proFlash, 0, dt * 2f);
+            proT += dt;
+            float tg = 0.04f + 0.45f * thread.closeness * thread.closeness + (thread.synced ? 0.25f : 0);
+            if (st == St.Ending || st == St.Results) tg = 0.9f;
+            togVol = Mathf.Lerp(togVol, tg, dt * 1.5f);
+            float topVol = (st == St.Ending || st == St.Results) ? 0.5f : 0.34f, botVol = (st == St.Ending || st == St.Results) ? 0.5f : 0.3f;
+            if (st == St.Intro) { topVol = botVol = 0; }
+            mTop.volume = Mathf.Lerp(mTop.volume, topVol * musicMul, dt * 2);
+            mBot.volume = Mathf.Lerp(mBot.volume, botVol * musicMul, dt * 2);
+            mTog.volume = togVol * musicMul * (st == St.Intro ? 0 : 1);
+            if (st != St.Intro) rain.volume = Mathf.Lerp(rain.volume, rainTarget, dt * 1.5f);
+
+            // storm: lightning
+            if (L != null && L.storm && st == St.Play)
+            {
+                stormT -= dt;
+                if (stormT <= 0)
+                {
+                    stormT = Random.Range(3.5f, 7f);
+                    float bx = Random.Range(-14f, 14f);
+                    Bolt(new Vector3(bx, 10.5f), new Vector3(bx + Random.Range(-3f, 3f), 2f), 0.35f, false);
+                    flash = 0.55f; flashCol = new Color(0.9f, 0.9f, 1f); shake = Mathf.Max(shake, 0.2f);
+                    StartCoroutine(DelayedThunder());
+                }
+            }
+
+            // seam
+            float sp = 0.5f + 0.5f * Mathf.Sin(Time.time * 1.7f);
+            seamGlow.color = new Color(0.9f, 0.8f, 1f, 0.18f + 0.12f * sp + thread.beat * 0.15f);
+
+            // camera
+            shake = Mathf.MoveTowards(shake, 0, dt * 1.6f);
+            float camX = 0;
+            cam.transform.position = camBase + new Vector3(camX, 0, 0) + (Vector3)(Random.insideUnitCircle * shake * shake * 1.2f);
+            float h = cam.orthographicSize * 2, w = h * cam.aspect;
+            Art.Size(vignette, new Vector2(w * 1.02f, h * 1.02f));
+
+            flash = Mathf.MoveTowards(flash, 0, dt * 2.2f);
+            boltA = Mathf.MoveTowards(boltA, 0, dt * 3f);
+            bolt.startColor = bolt.endColor = new Color(1, 1, 1, boltA);
+
+            // ambience particles
+            if (st != St.Interlude && st != St.Results)
+            {
+                if (Random.value < dt * 10) fx.Mote(new Vector3(Random.Range(-17f, 17f), Random.Range(1.5f, 9f)), false);
+                if (Random.value < dt * 10) fx.Mote(new Vector3(Random.Range(-17f, 17f), -Random.Range(1.5f, 9f)), true);
+                if (L != null && L.storm && st != St.Ending)
+                    for (int i = 0; i < 3; i++)
+                    {
+                        fx.Rain(new Vector3(Random.Range(-19f, 21f), 10.5f), false);
+                        fx.Rain(new Vector3(Random.Range(-21f, 19f), -10.5f), true);
+                    }
+            }
+            fx.Update(dt);
+        }
+
+        IEnumerator DelayedThunder()
+        {
+            yield return Wait(Random.Range(0.15f, 0.5f));
+            Sfx(Synth.Thunder, 0.7f, Random.Range(0.85f, 1.1f));
+        }
+
+        void Bolt(Vector3 a, Vector3 b, float jag, bool horizontal)
+        {
+            int n = 22;
+            bolt.positionCount = n;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)(n - 1);
+                Vector3 p = Vector3.Lerp(a, b, t);
+                if (i > 0 && i < n - 1)
+                {
+                    if (horizontal) p.y += Random.Range(-jag, jag); else p.x += Random.Range(-jag * 2, jag * 2);
+                }
+                bolt.SetPosition(i, p);
+            }
+            boltA = 1;
+        }
+
+        // ------------------------------------------------------------------ UI
+        void Styles()
+        {
+            if (sBig != null && sBig.fontSize == Mathf.RoundToInt(Screen.height / 9f)) return;
+            sBig = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(Screen.height / 9f), fontStyle = FontStyle.Bold };
+            sMid = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(Screen.height / 26f) };
+            sSmall = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(Screen.height / 42f) };
+            sHud = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft, fontSize = Mathf.RoundToInt(Screen.height / 46f), fontStyle = FontStyle.Bold };
+            foreach (var s in new[] { sBig, sMid, sSmall, sHud }) s.wordWrap = false;
+        }
+
+        void Label(Rect r, string text, GUIStyle s, Color c, bool shadow = true)
+        {
+            if (c.a <= 0.001f) return;
+            var old = GUI.color;
+            if (shadow) { GUI.color = new Color(0, 0, 0, c.a * 0.45f); GUI.Label(new Rect(r.x + 2, r.y + 2, r.width, r.height), text, s); }
+            GUI.color = c; GUI.Label(r, text, s);
+            GUI.color = old;
+        }
+
+        void Fill(Rect r, Color c)
+        {
+            if (c.a <= 0.001f) return;
+            var old = GUI.color; GUI.color = c; GUI.DrawTexture(r, white); GUI.color = old;
+        }
+
+        // Mina speaks from the top world, Eli from the bottom world. On black screens, both centre-bottom.
+        void DrawSubtitle(float W, float H)
+        {
+            if (subLine == null || subA <= 0.01f) return;
+            bool black = prologue || interLines != null || st == St.Ending;
+            Color c = subLine.eli ? new Color(0.62f, 0.9f, 1f) : new Color(1f, 0.85f, 0.6f);
+            float y = black ? H * 0.82f : (subLine.eli ? H * 0.70f : H * 0.24f);
+            if (st == St.Ending) y = H * 0.84f;
+            float w = Mathf.Min(W * 0.8f, sMid.CalcSize(new GUIContent(subLine.text)).x + 60);
+            Fill(new Rect(W / 2 - w / 2, y - 6, w, H * 0.085f), new Color(0, 0, 0, 0.45f * subA));
+            var name = new GUIStyle(sSmall) { fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(Screen.height / 52f) };
+            Label(new Rect(0, y - H * 0.005f, W, H * 0.03f), subLine.eli ? "ELI" : "MINA", name, Art.A(c, subA * 0.8f), false);
+            Label(new Rect(0, y + H * 0.02f, W, H * 0.06f), subLine.text, sMid, Art.A(c, subA));
+        }
+
+        // The prologue: a dark living room, a window full of lightning, two kids holding hands.
+        void DrawSprite(Rect r, Sprite s, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, s.texture); GUI.color = o; }
+
+        void DrawKid(float cx, float gy, float u, bool eli, int face, float lean)
+        {
+            var m = GUI.matrix;
+            GUIUtility.RotateAroundPivot(lean, new Vector2(cx, gy));
+            Color coat = eli ? Pal.EliCoat : Pal.MinaCoat, scarf = eli ? Pal.EliScarf : Pal.MinaScarf, hair = eli ? Pal.EliHair : Pal.MinaHair;
+            Color skin = Color.Lerp(Pal.Skin, new Color(0.6f, 0.7f, 1f), 0.25f);
+            Color boots = Color.Lerp(hair, Color.black, 0.3f);
+            DrawSprite(new Rect(cx - u * 0.2f, gy - u * 0.26f, u * 0.15f, u * 0.26f), Art.Round, boots);
+            DrawSprite(new Rect(cx + u * 0.05f, gy - u * 0.26f, u * 0.15f, u * 0.26f), Art.Round, boots);
+            DrawSprite(new Rect(cx - u * 0.28f, gy - u * 0.72f, u * 0.56f, u * 0.52f), Art.Round, coat);
+            if (!eli) DrawSprite(new Rect(cx - face * u * 0.36f - u * 0.12f, gy - u * 1.05f, u * 0.24f, u * 0.24f), Art.Circle, hair);
+            DrawSprite(new Rect(cx - u * 0.25f, gy - u * 1.2f, u * 0.5f, u * 0.5f), Art.Circle, eli ? skin : hair);
+            DrawSprite(new Rect(cx - u * 0.22f + face * u * 0.03f, gy - u * 1.16f, u * 0.44f, u * 0.44f), Art.Circle, skin);
+            if (eli)
+            {
+                DrawSprite(new Rect(cx - u * 0.25f, gy - u * 1.26f, u * 0.5f, u * 0.2f), Art.Round, coat);
+                DrawSprite(new Rect(cx - u * 0.07f, gy - u * 1.36f, u * 0.14f, u * 0.14f), Art.Circle, scarf);
+            }
+            else DrawSprite(new Rect(cx - u * 0.22f, gy - u * 1.22f, u * 0.44f, u * 0.15f), Art.Round, hair);
+            float ex = cx + face * u * 0.06f;
+            Fill(new Rect(ex - u * 0.09f, gy - u * 0.98f, u * 0.05f, u * 0.09f), new Color(0.1f, 0.06f, 0.08f));
+            Fill(new Rect(ex + u * 0.06f, gy - u * 0.98f, u * 0.05f, u * 0.09f), new Color(0.1f, 0.06f, 0.08f));
+            Fill(new Rect(cx - u * 0.26f, gy - u * 0.72f, u * 0.52f, u * 0.09f), scarf);
+            GUI.matrix = m;
+        }
+
+        void DrawPrologue(float W, float H)
+        {
+            float a = proA;
+            if (a <= 0.001f) return;
+            Fill(new Rect(0, 0, W, H), Color.black);
+            float fl = Mathf.Max(proFlash, flash);
+            Color wall = Color.Lerp(new Color(0.09f, 0.09f, 0.15f), new Color(0.55f, 0.6f, 0.8f), fl * 0.6f);
+            Fill(new Rect(0, 0, W, H), Art.A(wall, a));
+            Fill(new Rect(0, H * 0.74f, W, H * 0.26f), Art.A(new Color(0.06f, 0.05f, 0.09f), a));
+
+            // window with rain and lightning
+            Rect win = new Rect(W * 0.64f, H * 0.16f, W * 0.24f, H * 0.42f);
+            Fill(win, Art.A(Color.Lerp(new Color(0.03f, 0.05f, 0.12f), new Color(0.85f, 0.9f, 1f), fl), a));
+            var rnd = new System.Random((int)(proT * 30));
+            for (int i = 0; i < 26; i++)
+            {
+                float rx = win.x + (float)rnd.NextDouble() * win.width, ry = win.y + (float)rnd.NextDouble() * win.height * 0.9f;
+                Fill(new Rect(rx, ry, 2, H * 0.03f), new Color(0.6f, 0.7f, 0.9f, 0.35f * a));
+            }
+            Color frame = Art.A(new Color(0.18f, 0.16f, 0.24f), a);
+            Fill(new Rect(win.x - 8, win.y - 8, win.width + 16, 10), frame);
+            Fill(new Rect(win.x - 8, win.yMax - 2, win.width + 16, 12), frame);
+            Fill(new Rect(win.x - 8, win.y - 8, 10, win.height + 16), frame);
+            Fill(new Rect(win.xMax - 2, win.y - 8, 10, win.height + 16), frame);
+            Fill(new Rect(win.center.x - 4, win.y, 8, win.height), frame);
+            Fill(new Rect(win.x, win.center.y - 4, win.width, 8), frame);
+            // light from the window on the floor
+            DrawSprite(new Rect(win.x - W * 0.1f, H * 0.62f, win.width + W * 0.2f, H * 0.3f), Art.Glow, new Color(0.5f, 0.6f, 1f, (0.12f + fl * 0.5f) * a));
+
+            // blanket fort on the left
+            DrawSprite(new Rect(W * 0.08f, H * 0.5f, W * 0.22f, H * 0.26f), Art.Tri, Art.A(new Color(0.35f, 0.22f, 0.3f), a));
+            DrawSprite(new Rect(W * 0.17f, H * 0.6f, W * 0.04f, H * 0.15f), Art.Tri, Art.A(new Color(1f, 0.8f, 0.4f, 0.35f), a));
+
+            // the kids: Eli pulls toward the window, Mina pulls back toward the fort
+            float u = H * 0.2f, gy = H * 0.8f, tug = proTug;
+            float mx = W * 0.44f - tug * W * 0.04f, ex2 = W * 0.53f + tug * W * 0.07f;
+            float wob = Mathf.Sin(proT * 9f) * tug * 2f;
+            DrawKid(mx, gy, u, false, 1, -tug * 10f + wob);
+            DrawKid(ex2, gy, u * 0.92f, true, proLook > 0.5f ? 1 : -1, tug * 14f - wob);
+            // their hands, and the light already growing between them
+            Vector2 hm = new Vector2(mx + u * 0.3f, gy - u * 0.45f), he = new Vector2(ex2 - u * 0.28f, gy - u * 0.45f);
+            float steps = 10;
+            for (int i = 0; i <= steps; i++)
+            {
+                Vector2 p = Vector2.Lerp(hm, he, i / steps);
+                Fill(new Rect(p.x - 3, p.y - 3 + Mathf.Sin(i * 0.9f + proT * 6) * tug * 3, 6, 6), Art.A(Pal.Skin, a));
+            }
+            Vector2 mid = (hm + he) / 2;
+            float g = (0.25f + 0.25f * Mathf.Sin(proT * 4)) * (0.4f + tug);
+            DrawSprite(new Rect(mid.x - u * 0.6f, mid.y - u * 0.6f, u * 1.2f, u * 1.2f), Art.Glow, new Color(1f, 0.9f, 0.8f, g * a));
+            Label(new Rect(0, H * 0.04f, W, H * 0.05f), "press ENTER to skip", sSmall, new Color(1, 1, 1, 0.25f * a), false);
+        }
+
+        static string Time2(float t) => string.Format("{0}:{1:00}.{2:0}", (int)(t / 60), (int)(t % 60), (int)(t * 10 % 10));
+
+        void OnGUI()
+        {
+            Styles();
+            float W = Screen.width, H = Screen.height, mid = H / 2f;
+
+            // HUD
+            if (st == St.Play || st == St.Win || st == St.Dead)
+            {
+                Label(new Rect(18, 12, 600, 40), (li + 1) + " · " + L.name, sHud, new Color(0.25f, 0.12f, 0.08f, 0.75f), false);
+                var rs = new GUIStyle(sHud) { alignment = TextAnchor.UpperRight };
+                Label(new Rect(W - 618, 12, 600, 40), Time2(runTime) + "     falls " + deaths + "     memories " + shardsGot.Count + "/" + totalShards, rs, new Color(0.25f, 0.12f, 0.08f, 0.75f), false);
+
+                float ba = bannerT < 0.5f ? bannerT / 0.5f : Mathf.Clamp01(1 - (bannerT - 2.2f) / 0.8f);
+                Label(new Rect(0, H * 0.12f, W, H * 0.1f), bannerText, sMid, new Color(0.3f, 0.13f, 0.08f, ba));
+
+                if (!string.IsNullOrEmpty(L.help) && levelDeaths >= 2)
+                {
+                    float pa = 0.75f + 0.25f * Mathf.Sin(Time.time * 3f);
+                    float w = Mathf.Min(W * 0.9f, sSmall.CalcSize(new GUIContent(L.help)).x + 50);
+                    Fill(new Rect(W / 2 - w / 2, H * 0.895f, w, H * 0.065f), new Color(0, 0, 0, 0.55f));
+                    Label(new Rect(0, H * 0.9f, W, H * 0.06f), L.help, sSmall, new Color(1f, 0.92f, 0.6f, pa));
+                }
+                else if (!string.IsNullOrEmpty(L.hint))
+                {
+                    float ha = Mathf.Clamp01(hintA * 1.5f) * Mathf.Clamp01(bannerT - 0.4f);
+                    Label(new Rect(0, H * 0.9f, W, H * 0.06f), L.hint, sSmall, new Color(0.75f, 0.9f, 1f, ha));
+                }
+            }
+
+            // Title: the title and its reflection across the seam
+            if (titleA > 0.001f && (st == St.Title || st == St.Play))
+            {
+                Label(new Rect(0, mid - H * 0.2f, W, H * 0.14f), "MIRROR RUN", sBig, new Color(0.35f, 0.13f, 0.08f, titleA));
+                var m = GUI.matrix;
+                GUIUtility.ScaleAroundPivot(new Vector2(1, -1), new Vector2(W / 2, mid));
+                Label(new Rect(0, mid - H * 0.2f, W, H * 0.14f), "MIRROR RUN", sBig, new Color(0.45f, 0.85f, 1f, titleA * 0.35f), false);
+                GUI.matrix = m;
+                Label(new Rect(0, mid - H * 0.075f, W, H * 0.05f), "two worlds  ·  one pair of hands", sSmall, new Color(0.35f, 0.15f, 0.1f, titleA * 0.8f), false);
+                float blink = 0.55f + 0.45f * Mathf.Sin(Time.time * 3);
+                Label(new Rect(0, mid + H * 0.3f, W, H * 0.06f), "press any key", sSmall, new Color(0.75f, 0.9f, 1f, titleA * blink));
+            }
+
+            // Intro curtains (the world splits open)
+            if (st == St.Intro || split < 1)
+            {
+                float k = split;
+                Fill(new Rect(0, -k * mid, W, mid + 1), Color.black);
+                Fill(new Rect(0, mid + k * mid, W, mid + 1), Color.black);
+            }
+
+            if (prologue) DrawPrologue(W, H);
+
+            Fill(new Rect(0, 0, W, H), new Color(0, 0, 0, fade));
+            Fill(new Rect(0, 0, W, H), new Color(flashCol.r, flashCol.g, flashCol.b, flash * 0.85f));
+
+            // Memory interlude
+            if (interLines != null)
+            {
+                Fill(new Rect(0, 0, W, H), Color.black);
+                float a = Mathf.Clamp01(interT / 1f) * Mathf.Clamp01((7.5f - interT) / 0.5f);
+                // two lights drifting closer with every memory
+                float gap = Mathf.Lerp(0.32f, 0.04f, interIdx / 4f) * W;
+                float dy = Mathf.Sin(Time.time * 1.3f) * 4;
+                var old = GUI.color;
+                GUI.color = Art.A(Pal.MinaAccent, a * 0.9f); GUI.DrawTexture(new Rect(W / 2 - gap / 2 - 9, H * 0.36f + dy, 18, 18), Art.Circle.texture);
+                GUI.color = Art.A(Pal.EliAccent, a * 0.9f); GUI.DrawTexture(new Rect(W / 2 + gap / 2 - 9, H * 0.36f - dy, 18, 18), Art.Circle.texture);
+                GUI.color = old;
+                for (int i = 0; i < interLines.Length; i++)
+                {
+                    float la = Mathf.Clamp01((interT - 0.4f - i * 1.4f) / 1f) * a;
+                    Label(new Rect(0, H * 0.48f + i * H * 0.07f, W, H * 0.07f), interLines[i], sMid, new Color(1, 0.95f, 0.9f, la), false);
+                }
+                if (interT > 1.6f) Label(new Rect(0, H * 0.88f, W, H * 0.05f), "press any key", sSmall, new Color(1, 1, 1, 0.3f * a), false);
+            }
+
+            // Ending
+            if (st == St.Ending || st == St.Results)
+            {
+                Color ink = new Color(0.25f, 0.15f, 0.25f, 1);
+                Label(new Rect(0, H * 0.14f, W, H * 0.08f), "I didn't let go.", sMid, Art.A(ink, endA1 * (1 - resultsA * 0.7f)), false);
+                Label(new Rect(0, H * 0.22f, W, H * 0.08f), "I just moved the other way.", sMid, Art.A(ink, endA2 * (1 - resultsA * 0.7f)), false);
+                Label(new Rect(0, H * 0.74f, W, H * 0.06f), "Two pairs of shoes by the front door. Both of them dry.", sSmall, Art.A(ink, endA3 * (1 - resultsA * 0.7f)), false);
+            }
+            if (st == St.Results)
+            {
+                Fill(new Rect(0, 0, W, H), new Color(0.05f, 0.03f, 0.08f, resultsA * 0.75f));
+                Color c = new Color(1, 1, 1, resultsA);
+                Label(new Rect(0, H * 0.3f, W, H * 0.1f), "TOGETHER AGAIN", sMid, c);
+                Label(new Rect(0, H * 0.42f, W, H * 0.06f), "time  " + Time2(finalTime) + "      falls  " + deaths + "      memories  " + shardsGot.Count + " / " + totalShards, sSmall, c);
+                Label(new Rect(0, H * 0.48f, W, H * 0.06f), "best  " + Time2(bestTime), sSmall, Art.A(Pal.MinaAccent, resultsA));
+                if (shardsGot.Count < totalShards)
+                    Label(new Rect(0, H * 0.56f, W, H * 0.06f), "find every memory to see what they kept", sSmall, Art.A(Pal.EliAccent, resultsA * 0.8f));
+                Label(new Rect(0, H * 0.72f, W, H * 0.06f), "R  play again        ESC  quit", sSmall, new Color(1, 1, 1, resultsA * 0.6f));
+            }
+
+            DrawSubtitle(W, H);
+
+            if (paused)
+            {
+                Fill(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.6f));
+                Label(new Rect(0, H * 0.35f, W, H * 0.1f), "PAUSED", sMid, Color.white);
+                Label(new Rect(0, H * 0.48f, W, H * 0.06f), "← → / A D  move     SPACE / W  jump     R  restart level", sSmall, Color.white);
+                Label(new Rect(0, H * 0.56f, W, H * 0.06f), "ESC  resume        Q  quit", sSmall, new Color(1, 1, 1, 0.7f));
+            }
+        }
+    }
+
+    // Tiny pooled particle system (no ParticleSystem assets needed).
+    public class Fx
+    {
+        class P { public SpriteRenderer sr; public Vector3 pos, vel; public float life, max, size, grav; public Color col; public bool on, stretch; }
+        readonly List<P> ps = new List<P>();
+        int next;
+
+        public Fx(Transform parent)
+        {
+            for (int i = 0; i < 500; i++)
+            {
+                var sr = Art.Quad("p", parent, Art.Glow, Color.clear, Vector2.zero, Vector2.one, 35, true);
+                sr.gameObject.SetActive(false);
+                ps.Add(new P { sr = sr });
+            }
+        }
+
+        P Get()
+        {
+            var p = ps[next]; next = (next + 1) % ps.Count;
+            p.on = true; p.sr.gameObject.SetActive(true); p.stretch = false;
+            return p;
+        }
+
+        void Spawn(Vector3 pos, Vector3 vel, float life, float size, Color c, float grav, Sprite s, bool add, int order = 35)
+        {
+            var p = Get();
+            p.pos = pos; p.vel = vel; p.life = p.max = life; p.size = size; p.col = c; p.grav = grav;
+            p.sr.sprite = s; p.sr.sharedMaterial = add ? Art.AddMat : Art.SpriteMat; p.sr.sortingOrder = order;
+        }
+
+        public void Burst(Vector3 pos, Color c, int n, float speed, float size)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 d = Random.insideUnitCircle.normalized * Random.Range(0.3f, 1f) * speed;
+                Spawn(pos, d, Random.Range(0.4f, 0.9f), size * Random.Range(1.5f, 4f), c, 0, Art.Glow, true);
+            }
+        }
+
+        public void Spark(Vector3 pos, Color c)
+        {
+            Spawn(pos, Random.insideUnitCircle * 2.5f, Random.Range(0.3f, 0.7f), Random.Range(0.25f, 0.5f), c, 0, Art.Glow, true);
+        }
+
+        public void Dust(Vector3 feet, bool eli, int n)
+        {
+            float g = eli ? 1 : -1;
+            Color c = eli ? new Color(0.6f, 0.8f, 1f, 0.5f) : new Color(1f, 0.9f, 0.7f, 0.6f);
+            for (int i = 0; i < n; i++)
+                Spawn(feet, new Vector3(Random.Range(-2.5f, 2.5f), -g * Random.Range(0.3f, 1.2f)), Random.Range(0.25f, 0.45f), Random.Range(0.12f, 0.22f), c, 0, Art.Circle, false, 28);
+        }
+
+        public void Debris(Vector3 pos, Color c, bool eli)
+        {
+            for (int i = 0; i < 6; i++)
+                Spawn(pos + (Vector3)Random.insideUnitCircle * 0.4f, new Vector3(Random.Range(-1.5f, 1.5f), eli ? Random.Range(0, 2f) : -Random.Range(0, 2f)), 0.8f, Random.Range(0.12f, 0.25f), Art.A(c, 1), eli ? 12 : -12, Art.Px, false, 8);
+        }
+
+        public void Mote(Vector3 pos, bool eli)
+        {
+            Color c = eli ? new Color(0.5f, 0.8f, 1f, 0.5f) : new Color(1f, 0.92f, 0.65f, 0.55f);
+            Spawn(pos, new Vector3(Random.Range(-0.15f, 0.15f), eli ? Random.Range(0.15f, 0.35f) : Random.Range(0.1f, 0.3f)), Random.Range(3f, 5f), Random.Range(0.1f, 0.22f), c, 0, Art.Glow, true, -50);
+        }
+
+        public void Rain(Vector3 pos, bool eli)
+        {
+            // In Eli's world "down" is towards the seam, so his rain falls UP the screen.
+            Spawn(pos, new Vector3(-3f, eli ? 22f : -22f), 0.6f, 0.5f, eli ? new Color(0.5f, 0.75f, 1f, 0.35f) : new Color(0.85f, 0.85f, 0.95f, 0.4f), 0, Art.Px, false, -40);
+            ps[(next - 1 + ps.Count) % ps.Count].stretch = true;
+        }
+
+        public void Update(float dt)
+        {
+            foreach (var p in ps)
+            {
+                if (!p.on) continue;
+                p.life -= dt;
+                if (p.life <= 0) { p.on = false; p.sr.gameObject.SetActive(false); continue; }
+                p.vel.y += p.grav * dt;
+                p.pos += p.vel * dt;
+                float k = p.life / p.max;
+                var t = p.sr.transform;
+                t.position = p.pos;
+                if (p.stretch)
+                {
+                    t.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(p.vel.y, p.vel.x) * Mathf.Rad2Deg);
+                    Art.Size(p.sr, new Vector2(p.size, 0.04f));
+                    p.sr.color = p.col;
+                    if (Mathf.Abs(p.pos.y) < 0.3f) { p.on = false; p.sr.gameObject.SetActive(false); }
+                }
+                else
+                {
+                    t.rotation = Quaternion.identity;
+                    Art.Size(p.sr, Vector2.one * p.size * (0.5f + 0.5f * k));
+                    p.sr.color = Art.A(p.col, p.col.a * Mathf.Min(1, k * 2f) * Mathf.Min(1, (p.max - p.life) * 8f));
+                }
+            }
+        }
+    }
+}
