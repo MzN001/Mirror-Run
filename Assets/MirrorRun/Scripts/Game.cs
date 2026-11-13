@@ -87,7 +87,9 @@ namespace MirrorRun
             voiceM = gameObject.AddComponent<AudioSource>(); voiceM.playOnAwake = false;
             var eg = new GameObject("EliVoice"); eg.transform.SetParent(transform, false);
             voiceE = eg.AddComponent<AudioSource>(); voiceE.playOnAwake = false;
+#if !UNITY_WEBGL
             var rev = eg.AddComponent<AudioReverbFilter>(); rev.reverbPreset = AudioReverbPreset.Hallway;
+#endif
 
             foreach (var lv in Levels.All) totalShards += new Sim(lv).top.shardCount + new Sim(lv).bot.shardCount;
             bestTime = PlayerPrefs.GetFloat("mr_best", 0);
@@ -208,7 +210,8 @@ namespace MirrorRun
         void LoadLevel(int i)
         {
             li = i; L = Levels.All[i];
-            if (root) Destroy(root.gameObject);
+            Art.Init();
+            if (root) { root.gameObject.SetActive(false); Destroy(root.gameObject); }
             thread.ClearPulses();
             root = new GameObject("Level " + (i + 1)).transform;
             sim = new Sim(L);
@@ -230,6 +233,68 @@ namespace MirrorRun
                 mTop.clip = Synth.MusicTop; mBot.clip = Synth.MusicBot; mTog.clip = Synth.MusicTog;
                 if (st != St.Intro) StartMusic();
             }
+        }
+
+        // Photo mode: poses a level for store-page screenshots (used by editor tooling).
+        public void PosePhoto(int level, float minaX, float eliX, bool lanternsLit, bool synced, Vector2 minaPos = default, Vector2 eliPos = default)
+        {
+            StopAllCoroutines();
+            prologue = false; split = 1; fade = 0; titleA = 0; flash = 0; interLines = null; subA = 0;
+            st = St.Play; paused = false;
+            LoadLevel(level);
+            sim.mina.p.x = minaX; sim.eli.p.x = eliX; sim.mina.face = 1; sim.eli.face = -1;
+            if (minaPos != default) sim.mina.p = minaPos;
+            if (eliPos != default) sim.eli.p = eliPos;
+            sim.mina.grounded = sim.eli.grounded = true;
+            if (lanternsLit) { sim.top.ghostsLit = sim.bot.ghostsLit = true; for (int x = 0; x < 32; x++) for (int r = 0; r < 9; r++) { if (sim.top.t[x, r] == 'o') sim.top.used[x, r] = true; if (sim.bot.t[x, r] == 'o') sim.bot.used[x, r] = true; } }
+            sim.mirror = !synced;
+            thread.closeness = 1 - Mathf.Clamp01(Mathf.Abs(minaX - eliX) / 24f);
+            thread.synced = synced;
+            timing = false;
+            foreach (var wv in new[] { topV, botV }) wv.Update();
+            for (int k = 0; k < 3; k++) { minaV.LateUpdate(); eliV.LateUpdate(); }
+            thread.LateUpdate();
+        }
+
+        // Editor-only: drop a file named Temp/mr_photo.req to capture store-page images into Builds/itch.
+        float photoCheck;
+        void CheckPhotoRequest()
+        {
+            if (!Application.isEditor || (photoCheck -= Time.unscaledDeltaTime) > 0) return;
+            photoCheck = 0.5f;
+            if (!System.IO.File.Exists("Temp/mr_photo.req")) return;
+            System.IO.File.Delete("Temp/mr_photo.req");
+            try { TakePhotos(); }
+            catch (System.Exception e) { System.IO.File.WriteAllText("Temp/mr_photo.err", e.ToString()); }
+        }
+
+        void TakePhotos()
+        {
+            string dir = "Builds/itch/";
+            System.IO.Directory.CreateDirectory(dir);
+            PosePhoto(0, 9.5f, 21.5f, false, false); Photo(1280, 720, baseSize, dir + "shot1_frontdoor.png");
+            PosePhoto(4, 8.5f, 23.5f, true, false, new Vector2(8.5f, 3.45f), new Vector2(23.5f, 3.45f)); Photo(1280, 720, baseSize, dir + "shot2_rooftops.png");
+            PosePhoto(5, 12.5f, 15.5f, false, true); Photo(1280, 720, baseSize, dir + "shot3_streets.png");
+            PosePhoto(6, 9f, 23f, false, false); Photo(1280, 720, baseSize, dir + "shot4_storm.png");
+            PosePhoto(7, 14.2f, 17.8f, false, false); Photo(630, 500, 4.6f, dir + "cover.png");
+            System.IO.File.WriteAllText("Temp/mr_photo.done", "ok");
+        }
+
+        void Photo(int w, int h, float size, string path)
+        {
+            var rt = new RenderTexture(w, h, 24);
+            float old = cam.orthographicSize;
+            cam.orthographicSize = size; cam.transform.position = camBase;
+            vignette.enabled = false;
+            cam.targetTexture = rt; cam.Render(); cam.targetTexture = null;
+            vignette.enabled = true;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply();
+            RenderTexture.active = null;
+            System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
+            cam.orthographicSize = old;
+            Destroy(rt); Destroy(tex);
         }
 
         void ShowBanner()
@@ -427,6 +492,7 @@ namespace MirrorRun
         void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            CheckPhotoRequest();
             if (st != St.Ending && st != St.Results) { FitCamera(); cam.orthographicSize = baseSize; }
 
             if (Input.GetKeyDown(KeyCode.Escape))

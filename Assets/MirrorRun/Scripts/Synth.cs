@@ -89,7 +89,9 @@ namespace MirrorRun
 
         public static void Init()
         {
-            if (done) return;
+            if (done && JumpM != null) return;   // clips can be destroyed between editor play sessions
+            for (int i = 0; i < cache.Length; i++) cache[i] = null;
+            CurrentTheme = -1;
             done = true;
 
             float[] d;

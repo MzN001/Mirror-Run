@@ -236,7 +236,7 @@ namespace MirrorRun
 
         public void OpenCrack() { crackT = 0; }
 
-        void Update()
+        public void Update()
         {
             float t = Time.time, dt = Time.deltaTime;
             foreach (var it in items)

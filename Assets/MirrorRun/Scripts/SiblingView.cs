@@ -82,7 +82,7 @@ namespace MirrorRun
 
         public Vector3 CenterWorld => transform.parent.TransformPoint(new Vector3(b.p.x, b.p.y, 0));
 
-        void LateUpdate()
+        public void LateUpdate()
         {
             float dt = Time.deltaTime;
             transform.localPosition = new Vector3(b.p.x, b.p.y, 0);

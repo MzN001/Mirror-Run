@@ -11,7 +11,9 @@ namespace MirrorRun
 
         public static void Init()
         {
-            if (done) return;
+            // Textures can be destroyed between editor play sessions; rebuild if anything is missing.
+            if (done && Px != null && Circle != null && Glow != null && Round != null && Tri != null && Vignette != null && Ring != null
+                && SpriteMat != null && AddMat != null) return;
             done = true;
             SpriteMat = Resources.Load<Material>("MR_Sprite");
             if (SpriteMat == null) SpriteMat = new Material(Shader.Find("Sprites/Default"));

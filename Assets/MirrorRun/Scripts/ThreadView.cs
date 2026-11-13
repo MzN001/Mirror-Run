@@ -55,7 +55,7 @@ namespace MirrorRun
             return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
         }
 
-        void LateUpdate()
+        public void LateUpdate()
         {
             if (a == null || b == null) return;
             float dt = Time.deltaTime, time = Time.time;
