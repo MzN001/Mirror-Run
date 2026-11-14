@@ -11,7 +11,7 @@ namespace MirrorRun
     // which is what gives him "reversed gravity" for free.
 
     public enum Ev { Jump, Land, HardLand, Lever, Lantern, Rift, Shard, Death, Win, CrumbleStart, CrumbleFall,
-                     Dash, WallJump, Spring, Refill }
+                     Dash, WallJump, Spring, Refill, Break }
 
     public struct SimEvent
     {
@@ -77,6 +77,7 @@ namespace MirrorRun
             {
                 case '#': return true;
                 case '%': return !fallen[x, r];
+                case 'x': return !fallen[x, r];   // crate: a dash smashes it
                 case '+': return ghostsLit;
                 case 'A': case 'B': case 'D': return !open.Contains(c);
             }
@@ -288,6 +289,23 @@ namespace MirrorRun
             if (dx == 0) return;
             b.p.x += dx;
             int r0 = Mathf.FloorToInt(b.p.y - Body.HH + 0.01f), r1 = Mathf.FloorToInt(b.p.y + Body.HH - 0.01f);
+            if (b.Dashing)
+            {
+                // a dash smashes straight through crates
+                int fx = Mathf.FloorToInt(b.p.x + (dx > 0 ? Body.HW : -Body.HW));
+                for (int r = r0; r <= r1; r++)
+                    if (g.At(fx, r) == 'x' && !g.fallen[fx, r])
+                    {
+                        g.fallen[fx, r] = true;
+                        Emit(Ev.Break, g.isEli, new Vector2(fx + 0.5f, r + 0.5f));
+                        // the whole stack above goes too
+                        for (int up = r + 1; up < g.H && g.At(fx, up) == 'x' && !g.fallen[fx, up]; up++)
+                        {
+                            g.fallen[fx, up] = true;
+                            Emit(Ev.Break, g.isEli, new Vector2(fx + 0.5f, up + 0.5f));
+                        }
+                    }
+            }
             if (dx > 0)
             {
                 int cx = Mathf.FloorToInt(b.p.x + Body.HW);

@@ -11,6 +11,7 @@ namespace MirrorRun
         public const int SR = 44100;
         public static AudioClip JumpM, JumpE, Land, Lever, Lantern, Gate, Death, Pulse, Win, Rift, Shard, Crumble,
                                 Thunder, Rain, Heart, Tick, MusicTop, MusicBot, MusicTog;
+        public static AudioClip[] BlipM, BlipE;
         static System.Random R = new System.Random(11);
         static bool done;
         const float TAU = Mathf.PI * 2f;
@@ -49,6 +50,22 @@ namespace MirrorRun
                 }
                 d[idx] += w * amp * env;
             }
+        }
+
+        // A tiny vowel-like syllable: a few harmonics shaped like a voice, a soft attack and a quick fade.
+        static float[] Babble(float f, float dur, float bright)
+        {
+            var d = B(dur + 0.02f);
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = i / (float)SR;
+                float vib = 1 + 0.012f * Mathf.Sin(TAU * 7f * t);
+                float ph = TAU * f * vib * t;
+                float w = Mathf.Sin(ph) + 0.55f * bright * Mathf.Sin(2 * ph) + 0.3f * bright * Mathf.Sin(3 * ph) + 0.12f * Mathf.Sin(5 * ph);
+                float env = Mathf.Min(1, t / 0.006f) * Mathf.Exp(-t * 22f) * Mathf.Clamp01((d.Length - i) / (0.01f * SR));
+                d[i] = w * env;
+            }
+            return d;
         }
 
         static void Sweep(float[] d, float start, float dur, float f0, float f1, float amp, float decay, bool harm = false)
@@ -139,6 +156,14 @@ namespace MirrorRun
             Rain = Mk("rain", d, 0.5f);
             d = B(0.6f); Sweep(d, 0, 0.18f, 72, 42, 1, 16); Sweep(d, 0.2f, 0.18f, 64, 38, 0.7f, 16); Heart = Mk("heart", d, 0.9f);
             d = B(0.08f); Tone(d, 0, 0.06f, 1800, 1, 0.001f, 60, 3); Tick = Mk("tick", d, 0.3f);
+
+            // Character "voice blips" (Celeste / Animal Crossing style babble): Mina bright, Eli softer and lower.
+            BlipM = new AudioClip[5]; BlipE = new AudioClip[5];
+            for (int v = 0; v < 5; v++)
+            {
+                BlipM[v] = Mk("blipM" + v, Babble(560f * Mathf.Pow(1.06f, v), 0.065f, 1.0f), 0.55f);
+                BlipE[v] = Mk("blipE" + v, Babble(380f * Mathf.Pow(1.06f, v), 0.075f, 0.7f), 0.55f);
+            }
 
             SetTheme(0);
         }

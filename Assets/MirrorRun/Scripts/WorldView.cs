@@ -231,6 +231,21 @@ namespace MirrorRun
                     items.Add(it);
                     break;
                 }
+                case 'x':
+                {
+                    // crate: planks, a cross brace, and a crack hint that says "dash me"
+                    var it = new Item { c = c, x = x, r = r, bp = ctr };
+                    var holder = new GameObject("crate").transform; holder.SetParent(T, false); holder.localPosition = ctr;
+                    it.t = holder;
+                    Color wood = eli ? new Color(0.42f, 0.5f, 0.68f) : new Color(0.72f, 0.5f, 0.3f);
+                    it.a = Art.Quad("box", holder, Art.TileSprite("wood", (x + r) & 3), wood, Vector2.zero, new Vector2(0.96f, 0.96f), 2);
+                    it.more.Add(Art.Quad("frameT", holder, Art.Px, Color.Lerp(wood, Color.black, 0.45f), new Vector2(0, 0.43f), new Vector2(0.96f, 0.1f), 3));
+                    it.more.Add(Art.Quad("frameB", holder, Art.Px, Color.Lerp(wood, Color.black, 0.45f), new Vector2(0, -0.43f), new Vector2(0.96f, 0.1f), 3));
+                    it.more.Add(Art.Quad("brace", holder, Art.Px, Color.Lerp(wood, Color.black, 0.35f), Vector2.zero, new Vector2(1.2f, 0.1f), 3, false, 45));
+                    it.glow = Art.Quad("hint", holder, Art.Glow, Art.A(accent, 0.0f), Vector2.zero, new Vector2(1.6f, 1.6f), 1, true);
+                    items.Add(it);
+                    break;
+                }
                 case 'S':
                 {
                     // spring: a coiled pad that glows
@@ -364,6 +379,13 @@ namespace MirrorRun
                         it.a.color = Art.A(Color.Lerp(otherAccent, Color.white, 0.15f), Mathf.Lerp(0.06f + 0.04f * sh, 0.85f, k));
                         foreach (var s in it.more) s.color = Art.A(Color.Lerp(otherAccent, Color.white, k * 0.6f), Mathf.Lerp(0.25f + 0.15f * sh, 1f, k));
                         it.glow.color = Art.A(otherAccent, k * (0.3f + 0.1f * sh));
+                        break;
+                    }
+                    case 'x':
+                    {
+                        bool gone = g.fallen[it.x, it.r];
+                        if (gone && it.t.gameObject.activeSelf) it.t.gameObject.SetActive(false);
+                        else if (!gone) it.glow.color = Art.A(accent, 0.12f + 0.08f * Mathf.Sin(t * 3f + it.x));
                         break;
                     }
                     case 'S':

@@ -24,6 +24,8 @@ namespace MirrorRun
         public bool storm, final;
         public float chase, chaseDelay = 3f;   // storm chase speed (tiles/s), 0 = none
         public string[] memory;   // interlude shown AFTER this level (optional)
+        // On-screen tips that pop up right before a tricky spot: (x, r) in Mina's world.
+        public (int x, int r, string text)[] tips;
 
         public int Width
         {
@@ -102,6 +104,17 @@ namespace MirrorRun
 
         public static readonly LevelDef[] All = Build();
 
+        // The cold open: their house, the night of the storm. Not playable.
+        public static readonly LevelDef Prologue = MakePrologue();
+        static LevelDef MakePrologue()
+        {
+            var m = new Map(32, 9).Floor().Put(9, 1, 'P');
+            var e = new Map(32, 9).Floor().Put(10, 1, 'P');
+            var L = Make("HOME", "stairs", m, e);
+            L.hint = "";
+            return L;
+        }
+
         static LevelDef[] Build()
         {
             // 1. FRONT DOOR: they move in opposite directions. A wall holds one still.
@@ -110,6 +123,7 @@ namespace MirrorRun
             var e1 = m1.Mirror().Put(12, 4, '.').Put(2, 1, '.').Box(5, 1, 5, 2).Put(6, 1, 'E');
             var L1 = Make("FRONT DOOR", "door", m1, e1);
             L1.hint = "← →  or  A D   -   one pair of hands, two worlds";
+            L1.tips = new[] { (9, 1, "SPACE  to jump"), (20, 1, "jump the gap!"), (33, 1, "Eli waits at his door. Keep going →") };
 
             // 2. STAIRS: a stairwell climbed with wall jumps. Mina climbs up, Eli climbs down.
             var m2 = new Map(36, 12).Floor()
@@ -119,6 +133,7 @@ namespace MirrorRun
             var e2 = m2.Mirror().Put(20, 7, '.');
             var L2 = Make("STAIRS", "stairs", m2, e2);
             L2.hint = "Hold toward a wall to slide  -  jump to kick off it";
+            L2.tips = new[] { (11, 1, "hold → into the wall, then SPACE to kick off it") };
             L2.help = "TIP: in the stairwell, hold → into the wall, jump, then hold → again. Bounce up between the walls.";
             L2.memory = new[] { "Two pairs of shoes by the front door.", "One pair is still wet from the rain." };
 
@@ -126,11 +141,13 @@ namespace MirrorRun
             var m3 = new Map(48, 9).Floor()
                 .Put(2, 1, 'P').Box(8, 1, 11, 1).Put(10, 4, '&')
                 .Box(14, 1, 20, 1, '^')
-                .Pit(26, 34).Put(30, 3, 'r')
+                .Box(24, 1, 24, 3, 'x')
+                .Pit(28, 35).Put(32, 3, 'r')
                 .Put(45, 1, 'E');
             var e3 = m3.Mirror().Put(37, 4, '.');
             var L3 = Make("KITCHEN", "kitchen", m3, e3);
             L3.hint = "SHIFT / X  to dash   -   jump, then dash";
+            L3.tips = new[] { (12, 1, "SPACE, then SHIFT in the air"), (22, 1, "SHIFT  dash smashes crates"), (26, 1, "jump, dash, touch the crystal, dash again") };
             L3.help = "TIP: jump first, then dash at the top of the jump. Touch the green crystal to dash again.";
 
             // 4. HALLWAY: a lever in one world opens a gate in the other.
@@ -143,13 +160,14 @@ namespace MirrorRun
                 .Box(14, 1, 15, 1, '^').Put(0, 1, 'E');
             var L4 = Make("HALLWAY", "hall", m4, e4);
             L4.hint = "A lever in one world opens a gate in the other";
+            L4.tips = new[] { (5, 1, "← first: pull the lever"), (12, 1, "wait here: Eli opens this gate"), (18, 1, "jump now, Eli jumps the spikes too") };
             L4.help = "TIP: go ← to pull Mina's lever. Then go →: Mina waits at her gate while Eli reaches his lever.";
             L4.memory = new[] { "A birthday cake on the kitchen table.", "Two candles. Only one was blown out." };
 
             // 5. ROOFTOPS: springs, dash crystals, and a bridge of light.
             var m5 = new Map(64, 11)
                 .Box(0, 0, 8, 2).Put(2, 3, 'P')
-                .Box(13, 0, 20, 3).Put(19, 4, 'S')
+                .Box(13, 0, 20, 3).Put(16, 4, 'x').Put(19, 4, 'S')
                 .Box(24, 0, 30, 7).Put(27, 9, '&')
                 .Put(33, 9, 'r')
                 .Box(37, 0, 45, 4).Put(40, 5, 'o')
@@ -158,24 +176,26 @@ namespace MirrorRun
             var e5 = m5.Mirror().Put(36, 9, '.');
             var L5 = Make("ROOFTOPS", "roof", m5, e5);
             L5.hint = "Springs launch you  -  crystals give your dash back";
+            L5.tips = new[] { (14, 4, "smash or jump the crate, then run over the spring"), (29, 8, "jump + SHIFT for the crystal"), (42, 5, "the lanterns light the bridge") };
             L5.help = "TIP: hit the spring and drift → onto the high roof. Light the lanterns to build the bridge.";
 
             // 6. STREETS: the rift. For the first time they move TOGETHER, side by side.
             var m6 = new Map(56, 9).Floor()
                 .Put(0, 1, 'P').Put(2, 1, '$')
-                .Box(9, 1, 10, 1, '^').Box(15, 1, 16, 2).Pit(21, 24)
+                .Box(9, 1, 10, 1, '^').Put(12, 1, 'x').Box(15, 1, 16, 2).Pit(21, 24)
                 .Put(29, 1, 'S').Box(32, 4, 37, 4).Put(35, 7, '&')
                 .Box(41, 1, 41, 8, 'A')
                 .Pit(45, 51).Put(48, 3, 'r')
                 .Put(54, 1, 'E');
             var e6 = new Map(56, 9).Floor()
                 .Put(0, 1, 'P')
-                .Box(8, 1, 9, 1, '^').Box(14, 1, 15, 2).Pit(20, 23)
+                .Box(8, 1, 9, 1, '^').Put(11, 1, 'x').Box(14, 1, 15, 2).Pit(20, 23)
                 .Put(28, 1, 'S').Box(31, 4, 36, 4).Put(36, 5, 'a')
                 .Pit(44, 50).Put(47, 3, 'r')
                 .Put(53, 1, 'E');
             var L6 = Make("STREETS", "street", m6, e6);
             L6.hint = "Something here bends the mirror...";
+            L6.tips = new[] { (4, 1, "now you move TOGETHER"), (38, 1, "Eli's lever opens this gate"), (43, 1, "jump + dash + crystal + dash") };
             L6.memory = new[] { "A blanket fort in the living room.", "\"If the thunder comes, don't let go.\"" };
 
             // 7. THE STORM: an escape. The storm closes in from both edges. Don't stop.
@@ -193,6 +213,7 @@ namespace MirrorRun
             L7.storm = true; L7.chase = 4.4f; L7.chaseDelay = 3.2f;
             L7.hint = "RUN";
             L7.help = "TIP: never stop. Spring up, then dash → twice: the crystal gives the second dash.";
+            L7.tips = new[] { (4, 1, "RUN!  don't stop"), (33, 1, "spring up, then SHIFT → twice") };
             L7.memory = new[] { "Two hands drawn on a foggy window.", "One from each side." };
 
             // 8. THE CRACK: the worlds are perfect mirrors now. Moving apart brings them together.

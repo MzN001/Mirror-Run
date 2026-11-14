@@ -43,7 +43,7 @@ namespace MirrorRun
             },
             ["L3"] = new[] {
                 new Line("m_l3", M, "Mum's kitchen. Careful, Eli. You always touch the knives."),
-                new Line("e_l3", E, "Don't jump. Not yet. Wait for me."),
+                new Line("e_l3", E, "Jump first, then dash! Like when we raced down the hall."),
             },
             ["L4"] = new[] {
                 new Line("e_l4", E, "A lever. If I pull it... does a door open for you?"),
