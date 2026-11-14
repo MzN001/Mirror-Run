@@ -18,6 +18,64 @@ namespace MirrorRun
 
         public static bool IsInterior(string s) => s == "stairs" || s == "kitchen" || s == "hall";
 
+        // ---------------------------------------------------------------- Kenney tiles (CC0)
+        static readonly Dictionary<string, Sprite> kt = new Dictionary<string, Sprite>();
+        public static Sprite KT(string name)
+        {
+            if (kt.TryGetValue(name, out var s) && s != null) return s;
+            s = Resources.Load<Sprite>("Sprites/Tiles/" + name);
+            if (s == null)
+            {
+                var tex = Resources.Load<Texture2D>("Sprites/Tiles/" + name);
+                if (tex != null) s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+            }
+            if (s == null) s = Art.Px;
+            kt[name] = s;
+            return s;
+        }
+
+        bool IsOutdoor() => !IsInterior(L.scene) && L.scene != "crack";
+
+        // Mina's world and Eli's world are the same place in two seasons: grass and snow, sand and stone.
+        string TerrainSet()
+        {
+            switch (L.scene)
+            {
+                case "door": return eli ? "snow" : "grass";
+                case "roof": return eli ? "stone" : "sand";
+                case "street": return eli ? "stone" : "sand";
+                case "storm": return eli ? "stone" : "grass";
+                case "crack": return "purple";
+                default: return null; // interiors use bricks
+            }
+        }
+
+        bool S(int x, int r)
+        {
+            if (x < 0 || x >= g.W) return true;
+            if (r < 0) return true;
+            char c = g.At(x, r);
+            return c == '#';
+        }
+
+        // Pick the 9-slice piece (or column / ledge piece) that fits this tile's neighbours.
+        Sprite TerrainPiece(int x, int r)
+        {
+            string set = TerrainSet();
+            if (set == null) return KT(eli ? "bricks_grey" : "bricks_brown");
+            bool u = S(x, r + 1), d = S(x, r - 1), l = S(x - 1, r), rt = S(x + 1, r);
+            string name;
+            if (!u && !d) name = !l && !rt ? "block" : !l ? "horizontal_left" : !rt ? "horizontal_right" : "horizontal_middle";
+            else if (!l && !rt) name = !u ? "vertical_top" : !d ? "vertical_bottom" : "vertical_middle";
+            else
+            {
+                string row = !u ? "top" : !d ? "bottom" : "";
+                string col = !l ? "left" : !rt ? "right" : "";
+                name = "block_" + (row == "" && col == "" ? "center" : row == "" ? col : col == "" ? row : row + "_" + col);
+            }
+            return KT("terrain_" + set + "_" + name);
+        }
+
         // ---------------------------------------------------------------- materials
         string TileKind()
         {
@@ -119,8 +177,8 @@ namespace MirrorRun
         {
             ink = eli ? new Color(0.22f, 0.32f, 0.55f) : new Color(0.45f, 0.24f, 0.18f);
             light = eli ? new Color(0.5f, 0.82f, 1f) : new Color(1f, 0.82f, 0.5f);
-            wallLo = eli ? new Color(0.05f, 0.07f, 0.15f) : new Color(0.84f, 0.6f, 0.47f);
-            wallHi = eli ? new Color(0.11f, 0.16f, 0.3f) : new Color(0.96f, 0.8f, 0.64f);
+            wallLo = eli ? new Color(0.05f, 0.08f, 0.2f) : new Color(0.74f, 0.44f, 0.36f);
+            wallHi = eli ? new Color(0.12f, 0.18f, 0.38f) : new Color(0.9f, 0.62f, 0.46f);
             var rnd = new System.Random(seed + 7);
 
             bool outside = !IsInterior(L.scene) && L.scene != "crack";
@@ -206,8 +264,8 @@ namespace MirrorRun
         void Fog()
         {
             Color f = L.storm ? Color.Lerp(skyNear, Color.gray, 0.3f) : skyNear;
-            QA("fogFar", Art.Gradient(Art.A(f, 0.32f), Art.A(f, 0f)), Color.white, g.W / 2f, 2.6f, g.W + 16, 3.4f, -88);
-            QA("fogNear", Art.Gradient(Art.A(f, 0.18f), Art.A(f, 0f)), Color.white, g.W / 2f, 1.7f, g.W + 16, 1.6f, -85);
+            QA("fogFar", Art.Gradient(Art.A(f, 0.14f), Art.A(f, 0f)), Color.white, g.W / 2f, 2.6f, g.W + 16, 3.4f, -88);
+            QA("fogNear", Art.Gradient(Art.A(f, 0.07f), Art.A(f, 0f)), Color.white, g.W / 2f, 1.7f, g.W + 16, 1.6f, -85);
         }
 
         void Nebula(System.Random rnd)
@@ -483,8 +541,8 @@ namespace MirrorRun
         void Crack()
         {
             // Between the worlds: pieces of the house drift in the dark.
-            Color voidLo = eli ? new Color(0.02f, 0.02f, 0.06f) : new Color(0.25f, 0.12f, 0.16f);
-            Color voidHi = eli ? new Color(0.05f, 0.06f, 0.14f) : new Color(0.45f, 0.24f, 0.26f);
+            Color voidLo = eli ? new Color(0.02f, 0.02f, 0.06f) : new Color(0.16f, 0.07f, 0.22f);
+            Color voidHi = eli ? new Color(0.05f, 0.06f, 0.14f) : new Color(0.46f, 0.18f, 0.42f);
             QA("void", Art.Gradient(voidHi, voidLo), Color.white, g.W / 2f, 14f, g.W + 70, 30, -99);
             var w =Holder("fWindow", 5f, 6.3f, -8f);
             QL(w, "f", Art.Px, Ink(0.45f), 0, 0, 1.8f, 2.0f); QL(w, "s", Art.Px, Art.A(light, 0.25f), 0, 0, 1.5f, 1.7f);

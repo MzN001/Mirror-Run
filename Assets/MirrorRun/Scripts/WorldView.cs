@@ -70,19 +70,19 @@ namespace MirrorRun
             // Skyline: same random houses in both worlds, mirrored. Parallel universes.
             var rnd = new System.Random(seed);
             float x = -4;
-            Color houseC = Color.Lerp(near, eli ? Color.black : new Color(0.55f, 0.3f, 0.25f), eli ? 0.45f : 0.35f);
+            Color houseC = Color.Lerp(near, eli ? new Color(0.01f, 0.02f, 0.06f) : new Color(0.4f, 0.16f, 0.3f), eli ? 0.45f : 0.5f);
             while (!inside && L.scene != "crack" && x < W + 4)
             {
                 float w = 2 + (float)rnd.NextDouble() * 3f, h = 1.5f + (float)rnd.NextDouble() * 4.5f;
                 float hx = eli ? W - x - w : x;
-                Art.Quad("house", farT, Art.Px, Art.A(houseC, 0.55f), new Vector2(hx + w / 2, 1 + h / 2), new Vector2(w, h), -90);
-                Art.Quad("roof", farT, Art.Tri, Art.A(houseC, 0.55f), new Vector2(hx + w / 2, 1 + h + 0.45f), new Vector2(w + 0.3f, 0.9f), -90);
+                Art.Quad("house", farT, Art.Px, Art.A(houseC, 0.75f), new Vector2(hx + w / 2, 1 + h / 2), new Vector2(w, h), -90);
+                Art.Quad("roof", farT, Art.Tri, Art.A(houseC, 0.75f), new Vector2(hx + w / 2, 1 + h + 0.45f), new Vector2(w + 0.3f, 0.9f), -90);
                 for (int wy = 0; wy < (int)(h / 1.2f); wy++)
                     for (int wx = 0; wx < (int)(w / 1.1f); wx++)
                     {
                         bool lit = rnd.NextDouble() < 0.5;
-                        Color wc = eli ? (lit ? new Color(0.4f, 0.7f, 1f, 0.35f) : new Color(0.2f, 0.25f, 0.4f, 0.3f))
-                                       : (lit ? new Color(1f, 0.95f, 0.7f, 0.6f) : new Color(0.8f, 0.5f, 0.4f, 0.35f));
+                        Color wc = eli ? (lit ? new Color(0.4f, 0.7f, 1f, 0.22f) : new Color(0.2f, 0.25f, 0.4f, 0.12f))
+                                       : (lit ? new Color(1f, 0.92f, 0.7f, 0.35f) : new Color(0.8f, 0.5f, 0.4f, 0.15f));
                         Art.Quad("win", farT, Art.Px, wc, new Vector2(hx + 0.55f + wx * 1.1f, 1.7f + wy * 1.2f), new Vector2(0.4f, 0.55f), -89);
                     }
                 x += w + 0.3f + (float)rnd.NextDouble() * 1.5f;
@@ -118,30 +118,19 @@ namespace MirrorRun
                 case '#':
                 {
                     var list = new List<SpriteRenderer>();
-                    // textured material, darker the deeper it sits under other tiles
-                    int depth = 0;
-                    for (int k = 1; k <= 3; k++) if (SolidChar(g.At(x, r + k))) depth++; else break;
-                    float var = 0.93f + 0.12f * Mathf.PerlinNoise(x * 0.37f + (eli ? 50 : 0), r * 0.41f);
-                    float shade = var * (1f - 0.12f * depth);
-                    int variant = (x * 7 + r * 13 + (eli ? 3 : 0)) & 3;
-                    Color tint = MaterialTint() * shade; tint.a = 1;
-                    list.Add(Art.Quad("tile", T, Art.TileSprite(TileKind(), variant), tint, ctr, new Vector2(1.02f, 1.02f), 0));
-                    bool exposed = !SolidChar(g.At(x, r + 1)) && !(x < 0);
-                    if (exposed)
+                    // Hand-drawn terrain (Kenney, CC0): pick the right 9-slice piece from the neighbours.
+                    bool buried = SolidChar(g.At(x, r + 1)) && (r == 0 || SolidChar(g.At(x, r - 1))) && (x == 0 || SolidChar(g.At(x - 1, r))) && (x == g.W - 1 || SolidChar(g.At(x + 1, r)));
+                    float dk = buried ? 0.82f : 1f;
+                    list.Add(Art.Quad("tile", T, TerrainPiece(x, r), new Color(dk, dk, dk, 1f), ctr, new Vector2(1.01f, 1.01f), 0));
+                    bool exposed = !SolidChar(g.At(x, r + 1)) && g.At(x, r + 1) != '%';
+                    // a little life on top of the ground: bushes, rocks, flowers
+                    if (exposed && r + 1 < g.H && g.At(x, r + 1) == '.' && IsOutdoor())
                     {
-                        list.Add(Art.Quad("edge", T, Art.Px, Art.A(edgeC, 0.85f), new Vector2(x + .5f, r + 0.95f), new Vector2(1.02f, 0.09f), 1));
-                        list.Add(Art.Quad("lip", T, Art.Shade, Art.A(Color.white, 0.12f), new Vector2(x + .5f, r + 0.82f), new Vector2(1.02f, 0.18f), 1, false, 180));
-                        string ek = EdgeKind();
-                        if (ek != null)
-                        {
-                            var deco = Art.Quad("deco", T, Art.EdgeSprite(ek), EdgeTint(ek), new Vector2(x + .5f, r + 0.9f), new Vector2(1.05f, ek == "snow" ? 0.4f : 0.45f), 3);
-                            if (((x * 31 + r * 17) & 1) == 1) deco.transform.localScale = new Vector3(-deco.transform.localScale.x, deco.transform.localScale.y, 1);
-                        }
+                        int h = (x * 73 + r * 37 + (eli ? 11 : 0)) % 9;
+                        string deco = h == 0 ? "bush" : h == 4 ? "rock" : h == 7 && !eli ? "mushroom_red" : null;
+                        if (deco != null)
+                            list.Add(Art.Quad("deco", T, KT(deco), Color.white, new Vector2(x + .5f, r + 1.3f), new Vector2(0.75f, 0.75f), -2));
                     }
-                    // soft shadow under overhangs
-                    if (r > 0 && !SolidChar(g.At(x, r - 1)) && g.At(x, r - 1) != 'v')
-                        list.Add(Art.Quad("under", T, Art.Shade, Art.A(Color.white, 0.35f), new Vector2(x + .5f, r - 0.25f), new Vector2(1.02f, 0.5f), -1, false, 180));
-                    if (r == 0) list.Add(Art.Quad("deep", T, Art.Px, Art.A(Color.black, 0.25f), new Vector2(x + .5f, 0.15f), new Vector2(1.02f, 0.3f), 1));
                     tiles[key] = list;
                     break;
                 }
@@ -150,10 +139,7 @@ namespace MirrorRun
                     var it = new Item { c = c, x = x, r = r };
                     var holder = new GameObject("crumble").transform; holder.SetParent(T, false); holder.localPosition = ctr;
                     it.t = holder; it.bp = ctr;
-                    it.a = Art.Quad("base", holder, Art.TileSprite(TileKind(), 2), Color.Lerp(MaterialTint(), edgeC, 0.15f), Vector2.zero, new Vector2(1.0f, 1.0f), 0);
-                    it.more.Add(Art.Quad("crack1", holder, Art.Px, Art.A(Color.black, 0.45f), new Vector2(-0.1f, 0.05f), new Vector2(0.05f, 0.7f), 1, false, 30));
-                    it.more.Add(Art.Quad("crack2", holder, Art.Px, Art.A(Color.black, 0.45f), new Vector2(0.2f, -0.1f), new Vector2(0.05f, 0.5f), 1, false, -40));
-                    it.more.Add(Art.Quad("edge", holder, Art.Px, Art.A(edgeC, 0.8f), new Vector2(0, 0.43f), new Vector2(1.0f, 0.12f), 1));
+                    it.a = Art.Quad("base", holder, KT("block_empty_warning"), Color.white, Vector2.zero, new Vector2(1.0f, 1.0f), 0);
                     items.Add(it);
                     break;
                 }
@@ -161,22 +147,18 @@ namespace MirrorRun
                 case 'v':
                 {
                     bool up = c == '^';
-                    float y = up ? r + 0.22f : r + 0.78f;
-                    for (int k = 0; k < 2; k++)
-                    {
-                        var s = Art.Quad("spike", T, Art.Tri, spikeC, new Vector2(x + 0.27f + k * 0.46f, y), new Vector2(0.46f, 0.46f), 2);
-                        if (!up) s.transform.localScale = new Vector3(s.transform.localScale.x, -s.transform.localScale.y, 1);
-                    }
-                    if (!up) Art.Quad("mount", T, Art.Px, tileC, new Vector2(x + .5f, r + 0.97f), new Vector2(1f, 0.06f), 2);
+                    var s = Art.Quad("spike", T, KT("spikes"), Color.white, ctr, new Vector2(1f, 1f), 2);
+                    if (!up) s.transform.localScale = new Vector3(s.transform.localScale.x, -s.transform.localScale.y, 1);
                     break;
                 }
                 case 'E':
                 {
                     if (L.final) break;
                     var it = new Item { c = c, x = x, r = r };
-                    it.glow = Art.Quad("exitGlow", T, Art.Glow, Art.A(accent, 0.35f), new Vector2(x + .5f, r + 0.9f), new Vector2(2.6f, 3.4f), 3, true);
-                    it.a = Art.Quad("door", T, Art.Round, Art.A(accent, 0.6f), new Vector2(x + .5f, r + 0.78f), new Vector2(0.84f, 1.56f), 4);
-                    it.b = Art.Quad("doorIn", T, Art.Round, Art.A(Color.white, 0.55f), new Vector2(x + .5f, r + 0.74f), new Vector2(0.58f, 1.36f), 5, true);
+                    it.glow = Art.Quad("exitGlow", T, Art.Glow, Art.A(accent, 0.35f), new Vector2(x + .5f, r + 1.0f), new Vector2(3f, 3.8f), 3, true);
+                    it.a = Art.Quad("door", T, KT("door_open"), Color.white, new Vector2(x + .5f, r + 0.5f), new Vector2(1f, 1f), 4);
+                    Art.Quad("doorTop", T, KT("door_open_top"), Color.white, new Vector2(x + .5f, r + 1.5f), new Vector2(1f, 1f), 4);
+                    it.b = Art.Quad("doorIn", T, Art.Round, Art.A(Color.white, 0.55f), new Vector2(x + .5f, r + 0.85f), new Vector2(0.5f, 1.4f), 5, true);
                     items.Add(it);
                     exitPoints.Add(new Vector3(x + .5f, r + 0.8f));
                     break;
@@ -184,13 +166,10 @@ namespace MirrorRun
                 case 'a': case 'b': case 'd':
                 {
                     var it = new Item { c = c, x = x, r = r };
-                    Art.Quad("post", T, Art.Px, Color.Lerp(tileC, Color.black, 0.3f), new Vector2(x + .5f, r + 0.15f), new Vector2(0.5f, 0.3f), 5);
-                    var holder = new GameObject("handle").transform; holder.SetParent(T, false); holder.localPosition = new Vector2(x + .5f, r + 0.28f);
+                    var holder = new GameObject("lever").transform; holder.SetParent(T, false); holder.localPosition = ctr;
                     it.t = holder;
-                    Art.Quad("stick", holder, Art.Px, edgeC, new Vector2(0, 0.25f), new Vector2(0.08f, 0.5f), 6);
-                    it.a = Art.Quad("knob", holder, Art.Circle, accent, new Vector2(0, 0.52f), new Vector2(0.24f, 0.24f), 7);
-                    it.glow = Art.Quad("glow", holder, Art.Glow, Art.A(accent, 0.35f), new Vector2(0, 0.52f), new Vector2(1.4f, 1.4f), 6, true);
-                    holder.localRotation = Quaternion.Euler(0, 0, 35);
+                    it.a = Art.Quad("lever", holder, KT("lever_left"), Color.white, Vector2.zero, new Vector2(1f, 1f), 6);
+                    it.glow = Art.Quad("glow", holder, Art.Glow, Art.A(accent, 0.35f), new Vector2(0, 0.1f), new Vector2(1.6f, 1.6f), 5, true);
                     items.Add(it);
                     break;
                 }
@@ -199,8 +178,8 @@ namespace MirrorRun
                     var it = new Item { c = c, x = x, r = r };
                     var holder = new GameObject("gate").transform; holder.SetParent(T, false); holder.localPosition = new Vector2(x + .5f, r);
                     it.t = holder;
-                    it.a = Art.Quad("bar", holder, Art.Px, Art.A(Color.Lerp(otherAccent, tileC, 0.25f), 0.92f), new Vector2(0, 0.5f), new Vector2(0.55f, 1.02f), 3);
-                    it.b = Art.Quad("core", holder, Art.Px, Art.A(otherAccent, 0.9f), new Vector2(0, 0.5f), new Vector2(0.12f, 1.02f), 4, true);
+                    it.a = Art.Quad("bar", holder, KT("block_strong_empty"), Color.Lerp(Color.white, otherAccent, 0.55f), new Vector2(0, 0.5f), new Vector2(1.01f, 1.01f), 3);
+                    it.b = Art.Quad("core", holder, Art.Glow, Art.A(otherAccent, 0.6f), new Vector2(0, 0.5f), new Vector2(0.9f, 0.9f), 4, true);
                     it.glow = Art.Quad("glow", holder, Art.Glow, Art.A(otherAccent, 0.2f), new Vector2(0, 0.5f), new Vector2(1.6f, 1.6f), 2, true);
                     items.Add(it);
                     break;
@@ -208,9 +187,7 @@ namespace MirrorRun
                 case 'o':
                 {
                     var it = new Item { c = c, x = x, r = r };
-                    Art.Quad("post", T, Art.Px, Color.Lerp(tileC, Color.black, 0.3f), new Vector2(x + .5f, r + 0.25f), new Vector2(0.08f, 0.5f), 5);
-                    Art.Quad("cage", T, Art.Round, Color.Lerp(tileC, Color.black, 0.2f), new Vector2(x + .5f, r + 0.7f), new Vector2(0.4f, 0.48f), 5);
-                    it.a = Art.Quad("flame", T, Art.Circle, Art.A(accent, 0.5f), new Vector2(x + .5f, r + 0.7f), new Vector2(0.24f, 0.24f), 6);
+                    it.a = Art.Quad("torch", T, KT("torch_off"), Color.white, ctr, new Vector2(1f, 1f), 6);
                     it.glow = Art.Quad("halo", T, Art.Glow, Art.A(accent, 0.15f), new Vector2(x + .5f, r + 0.7f), new Vector2(1.6f, 1.6f), 4, true);
                     items.Add(it);
                     break;
@@ -237,11 +214,7 @@ namespace MirrorRun
                     var it = new Item { c = c, x = x, r = r, bp = ctr };
                     var holder = new GameObject("crate").transform; holder.SetParent(T, false); holder.localPosition = ctr;
                     it.t = holder;
-                    Color wood = eli ? new Color(0.42f, 0.5f, 0.68f) : new Color(0.72f, 0.5f, 0.3f);
-                    it.a = Art.Quad("box", holder, Art.TileSprite("wood", (x + r) & 3), wood, Vector2.zero, new Vector2(0.96f, 0.96f), 2);
-                    it.more.Add(Art.Quad("frameT", holder, Art.Px, Color.Lerp(wood, Color.black, 0.45f), new Vector2(0, 0.43f), new Vector2(0.96f, 0.1f), 3));
-                    it.more.Add(Art.Quad("frameB", holder, Art.Px, Color.Lerp(wood, Color.black, 0.45f), new Vector2(0, -0.43f), new Vector2(0.96f, 0.1f), 3));
-                    it.more.Add(Art.Quad("brace", holder, Art.Px, Color.Lerp(wood, Color.black, 0.35f), Vector2.zero, new Vector2(1.2f, 0.1f), 3, false, 45));
+                    it.a = Art.Quad("box", holder, KT("block_planks"), Color.white, Vector2.zero, new Vector2(1f, 1f), 2);
                     it.glow = Art.Quad("hint", holder, Art.Glow, Art.A(accent, 0.0f), Vector2.zero, new Vector2(1.6f, 1.6f), 1, true);
                     items.Add(it);
                     break;
@@ -252,10 +225,7 @@ namespace MirrorRun
                     var it = new Item { c = c, x = x, r = r, bp = new Vector2(x + .5f, r) };
                     var holder = new GameObject("spring").transform; holder.SetParent(T, false); holder.localPosition = it.bp;
                     it.t = holder;
-                    Art.Quad("base", holder, Art.Round, Color.Lerp(tileC, Color.black, 0.2f), new Vector2(0, 0.06f), new Vector2(0.8f, 0.14f), 5);
-                    for (int k = 0; k < 3; k++)
-                        Art.Quad("coil", holder, Art.Px, Art.A(edgeC, 0.9f), new Vector2(0, 0.14f + k * 0.08f), new Vector2(0.5f, 0.04f), 5, false, k % 2 == 0 ? 12 : -12);
-                    it.a = Art.Quad("pad", holder, Art.Round, Color.Lerp(accent, Color.white, 0.3f), new Vector2(0, 0.4f), new Vector2(0.86f, 0.16f), 6);
+                    it.a = Art.Quad("spring", holder, KT("spring"), Color.white, new Vector2(0, 0.5f), new Vector2(1f, 1f), 6);
                     it.glow = Art.Quad("glow", holder, Art.Glow, Art.A(accent, 0.45f), new Vector2(0, 0.45f), new Vector2(2f, 1.4f), 4, true);
                     items.Add(it);
                     break;
@@ -267,8 +237,8 @@ namespace MirrorRun
                     var holder = new GameObject("crystal").transform; holder.SetParent(T, false); holder.localPosition = ctr;
                     it.t = holder;
                     it.glow = Art.Quad("glow", holder, Art.Glow, Art.A(new Color(0.6f, 1f, 0.75f), 0.6f), Vector2.zero, new Vector2(2.2f, 2.2f), 6, true);
-                    it.a = Art.Quad("gem", holder, Art.Px, new Color(0.75f, 1f, 0.85f), Vector2.zero, new Vector2(0.36f, 0.5f), 8, false, 0);
-                    it.b = Art.Quad("core", holder, Art.Px, Color.white, Vector2.zero, new Vector2(0.14f, 0.24f), 9, true);
+                    it.a = Art.Quad("gem", holder, KT("gem_green"), Color.white, Vector2.zero, new Vector2(0.8f, 0.8f), 8);
+                    it.b = Art.Quad("core", holder, Art.Glow, Color.white, Vector2.zero, new Vector2(0.5f, 0.5f), 9, true);
                     items.Add(it);
                     break;
                 }
@@ -289,15 +259,15 @@ namespace MirrorRun
                     var holder = new GameObject("shard").transform; holder.SetParent(T, false); holder.localPosition = ctr;
                     it.t = holder;
                     it.glow = Art.Quad("glow", holder, Art.Glow, Art.A(Color.white, 0.5f), Vector2.zero, new Vector2(1.6f, 1.6f), 6, true);
-                    it.a = Art.Quad("s1", holder, Art.Px, Color.white, Vector2.zero, new Vector2(0.28f, 0.28f), 8, false, 45);
-                    it.b = Art.Quad("s2", holder, Art.Px, Art.A(accent, 1f), Vector2.zero, new Vector2(0.14f, 0.14f), 9, false, 45);
+                    it.a = Art.Quad("heart", holder, KT("heart"), Color.white, Vector2.zero, new Vector2(0.75f, 0.75f), 8);
+                    it.b = Art.Quad("sparkle", holder, Art.Glow, Art.A(Color.white, 1f), new Vector2(0.15f, 0.15f), new Vector2(0.3f, 0.3f), 9, true);
                     items.Add(it);
                     break;
                 }
                 case '.':
                     if (r == 0)
                     {
-                        Art.Quad("void", T, Art.Px, new Color(0.02f, 0f, 0.05f, 0.92f), ctr, new Vector2(1.02f, 1.02f), 0);
+                        Art.Quad("void", T, Art.Gradient(new Color(0.55f, 0.25f, 0.9f, 0.55f), new Color(0.1f, 0.02f, 0.2f, 0.0f)), Color.white, ctr, new Vector2(1.02f, 1.02f), 0);
                         Art.Quad("voidGlow", T, Art.Glow, new Color(0.6f, 0.3f, 1f, 0.25f), new Vector2(x + .5f, 0f), new Vector2(1.6f, 1.2f), 1, true);
                     }
                     break;
@@ -305,6 +275,13 @@ namespace MirrorRun
         }
 
         public void OpenCrack() { crackT = 0; }
+
+        // A spring was just used: show it sprung for a moment.
+        public void PopSpring(Vector2 pos)
+        {
+            int x = Mathf.FloorToInt(pos.x), r = Mathf.FloorToInt(pos.y);
+            foreach (var it in items) if (it.c == 'S' && it.x == x && it.r == r) it.anim = 0.25f;
+        }
 
         public void Update()
         {
@@ -328,7 +305,7 @@ namespace MirrorRun
                         {
                             float k = ct / Sim.CrumbleTime;
                             it.t.localPosition = it.bp + (Vector3)(Random.insideUnitCircle * 0.06f * k);
-                            it.a.color = Color.Lerp(Color.Lerp(MaterialTint(), edgeC, 0.15f), new Color(1f, 0.4f, 0.3f), k * 0.5f);
+                            it.a.color = Color.Lerp(Color.white, new Color(1f, 0.45f, 0.35f), k * 0.6f);
                         }
                         break;
                     }
@@ -342,9 +319,7 @@ namespace MirrorRun
                     case 'a': case 'b': case 'd':
                     {
                         bool used = g.used[it.x, it.r];
-                        float target = used ? -35 : 35;
-                        float cur = it.t.localEulerAngles.z; if (cur > 180) cur -= 360;
-                        it.t.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(cur, target, dt * 14));
+                        it.a.sprite = KT(used ? "lever_right" : "lever_left");
                         it.glow.color = Art.A(accent, used ? 0.7f + 0.2f * Mathf.Sin(t * 6) : 0.25f + 0.15f * Mathf.Sin(t * 3));
                         break;
                     }
@@ -363,7 +338,7 @@ namespace MirrorRun
                     {
                         bool lit = g.used[it.x, it.r];
                         float fl = 0.85f + 0.15f * Mathf.PerlinNoise(t * 6, it.x);
-                        it.a.color = lit ? Color.Lerp(accent, Color.white, 0.4f) : Art.A(accent, 0.35f + 0.1f * Mathf.Sin(t * 2));
+                        it.a.sprite = KT(!lit ? "torch_off" : (t * 8f % 2f) < 1f ? "torch_on_a" : "torch_on_b");
                         it.anim = Mathf.MoveTowards(it.anim, lit ? 1 : 0, dt * 3);
                         it.glow.color = Art.A(accent, Mathf.Lerp(0.15f, 0.7f * fl, it.anim));
                         Art.Size(it.glow, Vector2.one * Mathf.Lerp(1.6f, 5.5f, it.anim) * fl);
@@ -392,7 +367,8 @@ namespace MirrorRun
                     {
                         float p = 0.5f + 0.5f * Mathf.Sin(t * 4f + it.x);
                         it.glow.color = Art.A(accent, 0.3f + 0.25f * p);
-                        it.a.transform.localPosition = new Vector3(0, 0.38f + 0.04f * p, 0);
+                        it.anim = Mathf.MoveTowards(it.anim, 0, dt);
+                        it.a.sprite = KT(it.anim > 0 ? "spring_out" : "spring");
                         break;
                     }
                     case 'r':
@@ -401,8 +377,8 @@ namespace MirrorRun
                         it.anim = Mathf.MoveTowards(it.anim, used ? 0 : 1, dt * (used ? 8f : 3f));
                         it.t.localPosition = it.bp + new Vector3(0, Mathf.Sin(t * 3f + it.x) * 0.1f, 0);
                         it.t.localScale = Vector3.one * Mathf.Max(0.0001f, it.anim);
-                        it.a.transform.localRotation = Quaternion.Euler(0, 0, 45);
-                        it.b.color = Art.A(Color.white, 0.6f + 0.4f * Mathf.Sin(t * 8f));
+                        it.a.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(t * 2f + it.x) * 10f);
+                        it.b.color = Art.A(Color.white, 0.3f + 0.3f * Mathf.Sin(t * 8f));
                         it.glow.color = Art.A(new Color(0.6f, 1f, 0.75f), (0.4f + 0.2f * Mathf.Sin(t * 5f)) * it.anim);
                         break;
                     }
@@ -426,10 +402,9 @@ namespace MirrorRun
                         if (used) it.anim += dt * 3f;
                         float k = Mathf.Clamp01(1 - it.anim);
                         it.t.localPosition = it.bp + new Vector3(0, Mathf.Sin(t * 2.5f + it.x) * 0.12f + it.anim * 0.8f, 0);
-                        it.a.transform.localRotation = Quaternion.Euler(0, 0, 45 + t * 70);
-                        it.b.transform.localRotation = Quaternion.Euler(0, 0, 45 - t * 120);
-                        it.t.localScale = Vector3.one * (1 + it.anim);
-                        it.a.color = Art.A(Color.white, k); it.b.color = Art.A(accent, k);
+                        float beat = 1f + 0.12f * Mathf.Max(0, Mathf.Sin(t * 5f));   // a little heartbeat
+                        it.t.localScale = Vector3.one * (1 + it.anim) * beat;
+                        it.a.color = Art.A(Color.white, k); it.b.color = Art.A(Color.white, k * (0.5f + 0.5f * Mathf.Sin(t * 7f)));
                         it.glow.color = Art.A(Color.white, (0.35f + 0.15f * Mathf.Sin(t * 4)) * k);
                         break;
                     }

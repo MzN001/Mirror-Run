@@ -87,7 +87,7 @@ namespace MirrorRun
                 new[] { new GradientAlphaKey(bright, 0), new GradientAlphaKey(bright * 0.85f, 0.5f), new GradientAlphaKey(bright, 1) });
             core.colorGradient = grad;
             var g2 = new Gradient();
-            g2.SetKeys(grad.colorKeys, new[] { new GradientAlphaKey(bright * 0.35f, 0), new GradientAlphaKey(bright * 0.25f, 0.5f), new GradientAlphaKey(bright * 0.35f, 1) });
+            g2.SetKeys(grad.colorKeys, new[] { new GradientAlphaKey(bright * 0.2f, 0), new GradientAlphaKey(bright * 0.14f, 0.5f), new GradientAlphaKey(bright * 0.2f, 1) });
             glow.colorGradient = g2;
 
             float w = (0.04f + 0.06f * closeness) * (1 + beat * 0.8f) + extraWidth + touch * 0.04f;

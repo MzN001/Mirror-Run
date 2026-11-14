@@ -12,6 +12,8 @@ namespace MirrorRun
         public static AudioClip JumpM, JumpE, Land, Lever, Lantern, Gate, Death, Pulse, Win, Rift, Shard, Crumble,
                                 Thunder, Rain, Heart, Tick, MusicTop, MusicBot, MusicTog;
         public static AudioClip[] BlipM, BlipE;
+        // Recorded sound effects (Kenney, CC0). Null if missing; callers fall back to the synth.
+        public static AudioClip Coin, Gem, Hurt, Magic, Disappear, Bump, Throw, JumpHigh, Select;
         static System.Random R = new System.Random(11);
         static bool done;
         const float TAU = Mathf.PI * 2f;
@@ -156,6 +158,13 @@ namespace MirrorRun
             Rain = Mk("rain", d, 0.5f);
             d = B(0.6f); Sweep(d, 0, 0.18f, 72, 42, 1, 16); Sweep(d, 0.2f, 0.18f, 64, 38, 0.7f, 16); Heart = Mk("heart", d, 0.9f);
             d = B(0.08f); Tone(d, 0, 0.06f, 1800, 1, 0.001f, 60, 3); Tick = Mk("tick", d, 0.3f);
+
+            Coin = Resources.Load<AudioClip>("Sfx/sfx_coin"); Gem = Resources.Load<AudioClip>("Sfx/sfx_gem");
+            Hurt = Resources.Load<AudioClip>("Sfx/sfx_hurt"); Magic = Resources.Load<AudioClip>("Sfx/sfx_magic");
+            Disappear = Resources.Load<AudioClip>("Sfx/sfx_disappear"); Bump = Resources.Load<AudioClip>("Sfx/sfx_bump");
+            Throw = Resources.Load<AudioClip>("Sfx/sfx_throw"); JumpHigh = Resources.Load<AudioClip>("Sfx/sfx_jump-high");
+            Select = Resources.Load<AudioClip>("Sfx/sfx_select");
+            var kj = Resources.Load<AudioClip>("Sfx/sfx_jump"); if (kj != null) { JumpM = kj; JumpE = kj; }
 
             // Character "voice blips" (Celeste / Animal Crossing style babble): Mina bright, Eli softer and lower.
             BlipM = new AudioClip[5]; BlipE = new AudioClip[5];

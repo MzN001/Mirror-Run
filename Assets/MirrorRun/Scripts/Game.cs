@@ -120,7 +120,8 @@ namespace MirrorRun
             foreach (var lv in Levels.All) totalShards += new Sim(lv).top.shardCount + new Sim(lv).bot.shardCount;
             bestTime = PlayerPrefs.GetFloat("mr_best", 0);
 
-            StartCoroutine(PrologueSeq());
+            if (TourRequested) StartCoroutine(TourSeq());
+            else StartCoroutine(PrologueSeq());
         }
 
         // ------------------------------------------------------------------ dialogue
@@ -164,7 +165,7 @@ namespace MirrorRun
                 {
                     // voice blips: the text types out with a little babble per syllable
                     var src = l.eli ? voiceE : voiceM;
-                    var blips = l.eli ? Synth.BlipE : Synth.BlipM;
+                    AudioClip[] blips = null; // the beep voices are gone: lines type out silently until recorded voices exist
                     bool question = l.text.TrimEnd().EndsWith("?"), shout = l.text.Contains("!");
                     for (int i = 0; i < l.text.Length; i++)
                     {
@@ -594,7 +595,8 @@ namespace MirrorRun
             st = St.Dead; deaths++; levelDeaths++;
             var v = e.eli ? eliV : minaV;
             Vector3 wp = v.CenterWorld;
-            Sfx(Synth.Death, 0.9f, e.eli ? 0.8f : 1.1f);
+            Sfx(Synth.Death, 0.6f, e.eli ? 0.8f : 1.1f);
+            Sfx(Synth.Hurt, 0.9f, e.eli ? 0.85f : 1.05f);
             shake = 0.45f; flash = 0.45f; flashCol = new Color(1f, 0.9f, 0.9f);
             fx.Burst(wp, v.accent, 30, 7f, 0.15f);
             StartCoroutine(HitStop(0.11f, 0.04f));
@@ -622,6 +624,8 @@ namespace MirrorRun
         IEnumerator WinSeq()
         {
             st = St.Win;
+            if (minaV) minaV.celebrate = true;
+            if (eliV) eliV.celebrate = true;
             StartCoroutine(HitStop(0.35f, 0.35f));
             Sfx(Synth.Win, 0.9f);
             thread.SendPulse(false, Color.white); thread.SendPulse(true, Color.white);
@@ -819,7 +823,8 @@ namespace MirrorRun
                         thread.SendPulse(e.eli, e.eli ? Pal.EliAccent : Pal.MinaAccent);
                         break;
                     case Ev.Lever:
-                        Sfx(Synth.Lever, 0.8f);
+                        Sfx(Synth.Lever, 0.6f);
+                        Sfx(Synth.Select, 0.7f);
                         Sfx(Synth.Gate, 0.7f);
                         Sfx(Synth.Pulse, 0.5f);
                         thread.SendPulse(e.eli, e.eli ? Pal.EliAccent : Pal.MinaAccent);
@@ -827,13 +832,15 @@ namespace MirrorRun
                         shake = Mathf.Max(shake, 0.15f);
                         break;
                     case Ev.Lantern:
-                        Sfx(Synth.Lantern, 0.9f);
+                        Sfx(Synth.Lantern, 0.6f);
+                        Sfx(Synth.Magic, 0.8f, 1.1f);
                         Sfx(Synth.Pulse, 0.5f);
                         thread.SendPulse(e.eli, e.eli ? Pal.EliAccent : Pal.MinaAccent);
                         fx.Burst(wp, e.eli ? Pal.EliAccent : Pal.MinaAccent, 20, 3f, 0.14f);
                         break;
                     case Ev.Rift:
-                        Sfx(Synth.Rift, 1f);
+                        Sfx(Synth.Rift, 0.8f);
+                        Sfx(Synth.Magic, 0.9f, 0.8f);
                         flash = 0.8f; flashCol = Pal.Rift; shake = 0.35f;
                         thread.synced = !sim.mirror;
                         fx.Burst(wp, Pal.Rift, 40, 6f, 0.16f);
@@ -842,14 +849,14 @@ namespace MirrorRun
                         if (!sim.mirror) Say("rift", 0.5f);
                         break;
                     case Ev.Shard:
-                        Sfx(Synth.Shard, 0.8f);
+                        Sfx(Synth.Gem ?? Synth.Shard, 0.9f);
                         shardsGot.Add(li);
                         fx.Burst(wp, Color.white, 16, 3f, 0.1f);
                         thread.SendPulse(e.eli, Color.white);
                         break;
                     case Ev.Dash:
                         // Celeste-style: a tiny freeze, a kick of shake, a burst, then afterimages
-                        Sfx(Synth.Crumble, 0.35f, e.eli ? 1.9f : 2.3f);
+                        Sfx(Synth.Throw ?? Synth.Crumble, 0.6f, e.eli ? 0.9f : 1.05f);
                         Sfx(Synth.Pulse, 0.3f, e.eli ? 1.5f : 1.8f);
                         if (!e.eli) { StartCoroutine(HitStop(0.035f, 0.05f)); shake = Mathf.Max(shake, 0.22f); }
                         v.Squash(1.45f, 0.7f);
@@ -862,7 +869,8 @@ namespace MirrorRun
                         fx.Dust(wp, e.eli, 6);
                         break;
                     case Ev.Spring:
-                        Sfx(e.eli ? Synth.JumpE : Synth.JumpM, 0.8f, 0.6f);
+                        wv.PopSpring(e.pos);
+                        Sfx(Synth.JumpHigh ?? Synth.JumpM, 0.8f, e.eli ? 0.9f : 1f);
                         Sfx(Synth.Lantern, 0.35f, 1.6f);
                         v.Squash(0.55f, 1.6f);
                         fx.Burst(wp, Color.Lerp(e.eli ? Pal.EliAccent : Pal.MinaAccent, Color.white, 0.4f), 22, 6f, 0.12f);
@@ -871,7 +879,8 @@ namespace MirrorRun
                         break;
                     case Ev.Break:
                         // SMASH: splinters, a crunch, a kick of shake and a micro-freeze
-                        Sfx(Synth.Crumble, 0.7f, Random.Range(0.6f, 0.75f));
+                        Sfx(Synth.Disappear ?? Synth.Crumble, 0.8f, Random.Range(0.85f, 1f));
+                        Sfx(Synth.Bump, 0.6f, 0.8f);
                         Sfx(Synth.Land, 0.6f, 0.7f);
                         if (!e.eli) StartCoroutine(HitStop(0.05f, 0.05f));
                         shake = Mathf.Max(shake, 0.3f);
@@ -880,7 +889,7 @@ namespace MirrorRun
                         fx.Burst(wp, Color.Lerp(e.eli ? Pal.EliAccent : Pal.MinaAccent, Color.white, 0.4f), 14, 5f, 0.1f);
                         break;
                     case Ev.Refill:
-                        Sfx(Synth.Shard, 0.6f, 1.5f);
+                        Sfx(Synth.Gem ?? Synth.Shard, 0.6f, e.eli ? 1.1f : 1.25f);
                         fx.Burst(wp, Color.white, 16, 4f, 0.1f);
                         fx.Ring(wp, e.eli ? Pal.EliAccent : Pal.MinaAccent);
                         v.Flash();
@@ -907,6 +916,10 @@ namespace MirrorRun
 
         void Feedback(float dt)
         {
+            // mouths move while their line is on screen
+            bool talk = speaking && subLine != null && subA > 0.5f && subChars < (subLine.text.Length);
+            if (minaV) minaV.talking = talk && !subLine.eli;
+            if (eliV) eliV.talking = talk && subLine.eli;
             // closeness drives the thread, heartbeat and the "together" music layer
             float dist = sim != null ? Mathf.Abs(sim.mina.p.x - sim.eli.p.x) : 30;
             float close = 1 - Mathf.Clamp01(dist / 24f);
@@ -966,8 +979,12 @@ namespace MirrorRun
                 post.seamY = cam.WorldToViewportPoint(Vector3.zero).y;
                 post.blend = topV ? topV.blend : 0;
                 bloomBoost = Mathf.MoveTowards(bloomBoost, 0, Time.unscaledDeltaTime * 1.5f);
-                post.intensity = (L != null && L.storm ? 0.85f : 0.7f) + bloomBoost;
+                post.intensity = (L != null && L.storm ? 0.7f : 0.55f) + bloomBoost;
                 post.aberration = Mathf.Lerp(post.aberration, 0.012f, Time.unscaledDeltaTime * 1.8f);
+                // the cold open happens at night: dark and cold, until the lightning
+                float expT = cine ? 0.5f + flash * 0.9f : 0.95f;
+                post.exposure = Mathf.Lerp(post.exposure, expT, Time.unscaledDeltaTime * (flash > 0.3f ? 20f : 3f));
+                post.topTint = Color.Lerp(post.topTint, cine ? new Color(0.8f, 0.85f, 1.12f) : new Color(1.06f, 0.98f, 0.9f), Time.unscaledDeltaTime * 3f);
             }
 
             TouchMoment(dt);
@@ -1320,7 +1337,12 @@ namespace MirrorRun
                 var mSlam = GUI.matrix;
                 float sc = 1f + 0.9f * titleSlam * titleSlam;
                 GUIUtility.ScaleAroundPivot(new Vector2(sc, sc), new Vector2(W / 2, mid - H * 0.33f));
-                Label(new Rect(0, mid - H * 0.40f, W, H * 0.14f), "MIRROR RUN", sBig, new Color(1f, 0.93f, 0.8f, titleA));
+                // thick dark outline, then the cream fill: readable over any sky
+                Rect tr = new Rect(0, mid - H * 0.40f, W, H * 0.14f);
+                float o = Mathf.Max(2f, H / 260f);
+                for (int ox = -2; ox <= 2; ox++) for (int oy = -2; oy <= 2; oy++)
+                    if (ox != 0 || oy != 0) Label(new Rect(tr.x + ox * o, tr.y + oy * o, tr.width, tr.height), "MIRROR RUN", sBig, new Color(0.25f, 0.08f, 0.14f, titleA * 0.85f), false);
+                Label(tr, "MIRROR RUN", sBig, new Color(1f, 0.93f, 0.8f, titleA), false);
                 GUI.matrix = mSlam;
                 var m = GUI.matrix;
                 GUIUtility.ScaleAroundPivot(new Vector2(1, -1), new Vector2(W / 2, mid));

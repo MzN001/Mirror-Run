@@ -160,7 +160,7 @@ namespace MirrorRun
             comboT = 0.9f; comboPop = 1f;
             if (combo > bestCombo) bestCombo = combo;
             float pitch = 1f + Mathf.Min(combo - 1, 14) * 0.06f;   // each mote in a row rings a little higher
-            Sfx(Synth.Shard, 0.32f, pitch);
+            Sfx(Synth.Coin ?? Synth.Shard, 0.45f, pitch);
             Sfx(Synth.Tick, 0.18f, pitch * 1.5f);
             var wv = m.eli ? botV : topV;
             fx.Burst(wv.transform.TransformPoint(m.p), m.glow.color, 7, 2.5f, 0.08f);
@@ -170,6 +170,46 @@ namespace MirrorRun
                 thread.SendPulse(m.eli, Color.white);
                 fx.Ring(wv.transform.TransformPoint(m.p), Color.white);
             }
+        }
+
+        // ------------------------------------------------------------------ photo tour (dev tool)
+        // Launch with -mrtour: visits every level, stands the siblings mid-level and saves a
+        // screenshot of each into a "shots" folder next to the game. No input needed.
+        public static bool TourRequested => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mrtour") >= 0;
+
+        System.Collections.IEnumerator TourSeq()
+        {
+            string dir = System.IO.Path.Combine(Application.dataPath, "..", "shots");
+            System.IO.Directory.CreateDirectory(dir);
+            for (int i = 0; i < Levels.All.Length; i++)
+            {
+                st = St.Play; split = 1; fade = 0; titleA = 0; cine = false; camOverride = false;
+                LoadLevel(i);
+                timing = false; surveyT = 0;
+                float W = sim.top.W;
+                foreach (var pick in new[] { 0.3f, 0.47f })
+                {
+                    PlaceAt(sim.mina, sim.top, Mathf.RoundToInt(W * pick));
+                    PlaceAt(sim.eli, sim.bot, Mathf.RoundToInt(W * (1 - pick)));
+                    for (int f = 0; f < 90; f++) yield return null;   // let the camera settle
+                    ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"L{i + 1}_{(int)(pick * 100)}.png"));
+                    yield return null; yield return null;
+                }
+            }
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "done.txt"), "ok");
+            Application.Quit();
+        }
+
+        static void PlaceAt(Body b, Grid g, int x)
+        {
+            for (int dx = 0; dx < g.W; dx++)
+                foreach (int cx in new[] { x + dx, x - dx })
+                {
+                    int r = Surface(g, cx);
+                    if (r < 0) continue;
+                    b.p = new Vector2(cx + 0.5f, r + Body.HH + 0.001f); b.v = Vector2.zero; b.grounded = true;
+                    return;
+                }
         }
 
         // ------------------------------------------------------------------ UI

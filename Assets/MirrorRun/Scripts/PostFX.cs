@@ -8,10 +8,10 @@ namespace MirrorRun
     public class PostFX : MonoBehaviour
     {
         // Threshold above 1: only real highlights (glows stacking in HDR) bloom, not the bright sky.
-        public float threshold = 1.05f, knee = 0.35f, intensity = 0.7f, exposure = 0.98f;
-        public float vignette = 0.55f, grain = 0.045f, aberration = 0.012f, saturation = 1.1f, contrast = 1.07f;
+        public float threshold = 1.05f, knee = 0.35f, intensity = 0.7f, exposure = 0.95f;
+        public float vignette = 0.55f, grain = 0.035f, aberration = 0.012f, saturation = 1.28f, contrast = 1.18f;
         public Color topTint = new Color(1.06f, 0.98f, 0.9f), botTint = new Color(0.88f, 0.97f, 1.08f);
-        public Color lift = new Color(0.02f, 0.012f, 0.04f);
+        public Color lift = new Color(0.0f, 0.0f, 0.01f);
         public float blend;            // 0 = two worlds, 1 = one world (the ending)
         public float seamY = 0.5f;     // where the seam is on screen (0..1)
 
