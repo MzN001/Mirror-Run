@@ -1,0 +1,392 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MirrorRun
+{
+    // Set dressing: every level looks like the place it is named after.
+    // Props sit behind the tiles and are kept low-contrast so the platforms stay readable.
+    // Eli's world gets the same props, mirrored and in cold colours: the same house, the other side.
+    public partial class WorldView
+    {
+        Transform farT;
+        Color skyNear, skyFar, ink, light, wallLo, wallHi;
+
+        class Lamp { public SpriteRenderer sr; public float a, ph; public bool flicker; }
+        class Floater { public Transform t; public Vector3 bp; public float ph, rot; }
+        readonly List<Lamp> lamps = new List<Lamp>();
+        readonly List<Floater> floaters = new List<Floater>();
+
+        public static bool IsInterior(string s) => s == "stairs" || s == "kitchen" || s == "hall";
+
+        // Called by Game every frame: the far layer drifts slower than the camera.
+        public void Parallax(float camX)
+        {
+            if (farT) farT.localPosition = new Vector3(camX * 0.35f, 0, 0);
+        }
+
+        // ---------------------------------------------------------------- helpers
+        float MX(float x) => eli ? g.W - x : x;
+
+        // mirrored placement (the same house, seen from the other world)
+        SpriteRenderer Q(string n, Sprite s, Color c, float x, float y, float w, float h, int order = -80, bool add = false, float rot = 0, Transform p = null)
+            => Art.Quad(n, p ? p : transform, s, c, new Vector2(MX(x), y), new Vector2(w, h), order, add, eli ? -rot : rot);
+
+        // absolute placement (things tied to this world's own layout, like its exit)
+        SpriteRenderer QA(string n, Sprite s, Color c, float x, float y, float w, float h, int order = -80, bool add = false, float rot = 0, Transform p = null)
+            => Art.Quad(n, p ? p : transform, s, c, new Vector2(x, y), new Vector2(w, h), order, add, rot);
+
+        // local placement inside a holder (x mirrored for Eli)
+        SpriteRenderer QL(Transform p, string n, Sprite s, Color c, float x, float y, float w, float h, int order = -80, bool add = false)
+            => Art.Quad(n, p, s, c, new Vector2(eli ? -x : x, y), new Vector2(w, h), order, add);
+
+        SpriteRenderer Glow(float x, float y, float w, float h, float a, bool flicker = false, bool absolute = false, Transform p = null)
+        {
+            var sr = absolute ? QA("light", Art.Glow, Art.A(light, a), x, y, w, h, -79, true, 0, p)
+                              : Q("light", Art.Glow, Art.A(light, a), x, y, w, h, -79, true, 0, p);
+            lamps.Add(new Lamp { sr = sr, a = a, ph = Random.Range(0f, 100f), flicker = flicker });
+            return sr;
+        }
+
+        Color Ink(float a) => Art.A(ink, a);
+
+        float ExitX()
+        {
+            for (int x = 0; x < g.W; x++) for (int r = 0; r < g.H; r++) if (g.At(x, r) == 'E') return x + 0.5f;
+            return g.W / 2f;
+        }
+
+        Transform Holder(string n, float x, float y, float rot = 0)
+        {
+            var h = new GameObject(n).transform; h.SetParent(transform, false);
+            h.localPosition = new Vector3(MX(x), y, 0);
+            h.localRotation = Quaternion.Euler(0, 0, eli ? -rot : rot);
+            return h;
+        }
+
+        // ---------------------------------------------------------------- build
+        void Dress(int seed)
+        {
+            ink = eli ? new Color(0.22f, 0.32f, 0.55f) : new Color(0.45f, 0.24f, 0.18f);
+            light = eli ? new Color(0.5f, 0.82f, 1f) : new Color(1f, 0.82f, 0.5f);
+            wallLo = eli ? new Color(0.05f, 0.07f, 0.15f) : new Color(0.84f, 0.6f, 0.47f);
+            wallHi = eli ? new Color(0.11f, 0.16f, 0.3f) : new Color(0.96f, 0.8f, 0.64f);
+            var rnd = new System.Random(seed + 7);
+
+            switch (L.scene)
+            {
+                case "door": FrontDoor(); break;
+                case "stairs": Wall(); Stairs(); break;
+                case "kitchen": Wall(); Kitchen(); break;
+                case "hall": Wall(); Hallway(); break;
+                case "roof": Stars(rnd, 45, eli ? 0.6f : 0.3f); Rooftops(); break;
+                case "street": Street(false); break;
+                case "storm": Street(true); break;
+                case "crack": Stars(rnd, 90, eli ? 0.8f : 0.5f); Crack(); break;
+            }
+        }
+
+        void Wall()
+        {
+            int W = g.W;
+            QA("wall", Art.Gradient(wallLo, wallHi), Color.white, W / 2f, 6f, W + 16, 12, -92);
+            for (float sx = -7; sx < W + 8; sx += 1.5f) QA("stripe", Art.Px, Ink(eli ? 0.08f : 0.05f), sx, 6, 0.55f, 12, -91);
+            QA("rail", Art.Px, Ink(0.22f), W / 2f, 3.3f, W + 16, 0.12f, -88);
+            QA("base", Art.Px, Ink(0.4f), W / 2f, 1.2f, W + 16, 0.4f, -88);
+            QA("ceiling", Art.Px, Ink(0.3f), W / 2f, 10.4f, W + 16, 1.7f, -87);
+        }
+
+        void Window(float x, float y, float w, float h)
+        {
+            Q("winFrame", Art.Px, Ink(0.6f), x, y, w + 0.3f, h + 0.3f, -86);
+            Q("winSky", Art.Gradient(skyNear, skyFar), Color.white, x, y, w, h, -85);
+            Q("winBarV", Art.Px, Ink(0.6f), x, y, 0.1f, h, -84);
+            Q("winBarH", Art.Px, Ink(0.6f), x, y, w, 0.1f, -84);
+            Q("sill", Art.Px, Ink(0.7f), x, y - h / 2 - 0.15f, w + 0.6f, 0.15f, -84);
+            Glow(x, y - h / 2 - 1.4f, w * 2.4f, 3f, 0.12f);
+        }
+
+        void Frame(float x, float y, float w, float h, bool family)
+        {
+            Q("frame", Art.Px, Ink(0.55f), x, y, w + 0.18f, h + 0.18f, -84);
+            Q("pic", Art.Px, eli ? new Color(0.25f, 0.33f, 0.52f) : new Color(1f, 0.9f, 0.76f), x, y, w, h, -83);
+            if (family)
+            {
+                // two tiny kids holding hands: a photo from before
+                for (int k = 0; k < 2; k++)
+                {
+                    float kx = x + (k == 0 ? -0.18f : 0.18f) * w;
+                    Color coat = k == 0 ? Pal.MinaCoat : Pal.EliCoat;
+                    Q("kidBody", Art.Round, Art.A(coat, 0.85f), kx, y - h * 0.18f, w * 0.22f, h * 0.32f, -82);
+                    Q("kidHead", Art.Circle, Art.A(Pal.Skin, 0.9f), kx, y + h * 0.12f, w * 0.18f, w * 0.18f, -82);
+                }
+                Q("hands", Art.Px, Art.A(Pal.Skin, 0.9f), x, y - h * 0.15f, w * 0.2f, h * 0.05f, -82);
+            }
+            else Q("hill", Art.Round, Art.A(eli ? Pal.EliAccent : Pal.MinaAccent, 0.45f), x, y - h * 0.2f, w * 0.8f, h * 0.35f, -82);
+        }
+
+        void Door(float x, float w, float h)
+        {
+            Q("door", Art.Round, Ink(0.4f), x, 1 + h / 2, w, h, -84);
+            Q("panel", Art.Px, Ink(0.25f), x, 1 + h * 0.7f, w * 0.6f, h * 0.28f, -83);
+            Q("panel", Art.Px, Ink(0.25f), x, 1 + h * 0.3f, w * 0.6f, h * 0.28f, -83);
+            Q("knob", Art.Circle, Art.A(light, 0.8f), x + w * 0.32f, 1 + h * 0.48f, 0.16f, 0.16f, -82);
+        }
+
+        void Sconce(float x, float y, bool flicker = false)
+        {
+            Q("stem", Art.Px, Ink(0.6f), x, y - 0.25f, 0.08f, 0.4f, -83);
+            Q("shade", Art.Round, Art.A(Color.Lerp(light, ink, 0.3f), 0.85f), x, y, 0.5f, 0.35f, -82);
+            Glow(x, y, 3.2f, 3.2f, eli ? 0.28f : 0.22f, flicker);
+        }
+
+        void Stars(System.Random rnd, int n, float a)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                float sx = (float)rnd.NextDouble() * (g.W + 12) - 6, sy = 5f + (float)rnd.NextDouble() * 6.5f;
+                float s = 0.05f + (float)rnd.NextDouble() * 0.09f;
+                var sr = QA("star", Art.Circle, Art.A(Color.white, a * (0.4f + (float)rnd.NextDouble() * 0.6f)), sx, sy, s, s, -93, true, 0, farT);
+                lamps.Add(new Lamp { sr = sr, a = sr.color.a, ph = (float)rnd.NextDouble() * 50f, flicker = false });
+            }
+        }
+
+        // ---------------------------------------------------------------- scenes
+        void FrontDoor()
+        {
+            float ex = ExitX();
+            Color facade = eli ? new Color(0.14f, 0.2f, 0.36f) : new Color(0.66f, 0.38f, 0.29f);
+            QA("facade", Art.Px, Art.A(facade, 0.75f), ex, 4.3f, 9f, 6.6f, -86);
+            QA("roof", Art.Tri, Art.A(Color.Lerp(facade, Color.black, 0.25f), 0.85f), ex, 8.5f, 10.6f, 2f, -86);
+            QA("chimney", Art.Px, Art.A(Color.Lerp(facade, Color.black, 0.25f), 0.85f), ex + 3f, 8.9f, 0.8f, 1.6f, -87);
+            foreach (float side in new[] { -2.8f, 2.8f })
+            {
+                QA("winFrame", Art.Px, Ink(0.7f), ex + side, 5.6f, 1.6f, 1.8f, -85);
+                QA("winLit", Art.Px, Art.A(light, 0.75f), ex + side, 5.6f, 1.3f, 1.5f, -84);
+                QA("winBar", Art.Px, Ink(0.7f), ex + side, 5.6f, 0.08f, 1.5f, -83);
+                Glow(ex + side, 5.6f, 3.4f, 3.4f, 0.25f, false, true);
+            }
+            // porch light and the doormat with two pairs of shoes
+            QA("porch", Art.Round, Art.A(light, 0.9f), ex + 1.0f, 3.1f, 0.26f, 0.32f, -82);
+            Glow(ex + 1.0f, 3.1f, 3.6f, 3.6f, 0.35f, false, true);
+            QA("mat", Art.Round, Ink(0.5f), ex, 1.07f, 1.8f, 0.14f, -81);
+            float[] sx = { -0.55f, -0.33f, 0.3f, 0.52f };
+            for (int i = 0; i < 4; i++)
+                QA("shoe", Art.Round, i < 2 ? Pal.MinaCoat : Pal.EliCoat, ex + sx[i], 1.17f, 0.2f, 0.12f, -80);
+            // picket fence either side of the house
+            for (float fx = -4; fx < g.W + 4; fx += 0.55f)
+            {
+                if (Mathf.Abs(fx - ex) < 5f) continue;
+                QA("picket", Art.Round, Ink(0.16f), fx, 1.55f, 0.2f, 1.1f, -85);
+            }
+            QA("fenceRail", Art.Px, Ink(0.14f), g.W / 2f, 1.75f, g.W + 8, 0.08f, -85);
+            // a tree
+            float tx = ex > g.W / 2f ? 4f : g.W - 4f;
+            QA("trunk", Art.Px, Ink(0.55f), tx, 2.6f, 0.35f, 3.2f, -86);
+            QA("leaves", Art.Circle, Art.A(eli ? new Color(0.12f, 0.25f, 0.35f) : new Color(0.55f, 0.45f, 0.22f), 0.7f), tx, 5f, 3.2f, 2.8f, -86);
+            QA("leaves2", Art.Circle, Art.A(eli ? new Color(0.15f, 0.3f, 0.42f) : new Color(0.65f, 0.52f, 0.25f), 0.7f), tx + 0.8f, 5.6f, 2.2f, 2f, -86);
+        }
+
+        void Stairs()
+        {
+            Window(4, 6.4f, 2f, 2.4f);
+            // a staircase climbing the back wall, with a banister
+            for (int i = 0; i < 9; i++)
+            {
+                float h = (i + 1) * 0.72f;
+                Q("step", Art.Px, Ink(0.16f), 18f + i * 1.4f, 1 + h / 2, 1.42f, h, -86);
+                Q("nose", Art.Px, Ink(0.3f), 18f + i * 1.4f, 1 + h, 1.42f, 0.08f, -85);
+                Q("baluster", Art.Px, Ink(0.28f), 17.6f + i * 1.4f, 1 + h + 0.75f, 0.07f, 1.5f, -84);
+            }
+            float len = Mathf.Sqrt(12.6f * 12.6f + 6.5f * 6.5f), ang = Mathf.Atan2(6.5f, 12.6f) * Mathf.Rad2Deg;
+            Q("banister", Art.Px, Ink(0.5f), 23.7f, 5.4f, len, 0.14f, -83, false, ang);
+            Frame(20.5f, 6.4f, 1.1f, 1.3f, true);
+            Frame(24.5f, 8.1f, 1.0f, 0.8f, false);
+            Frame(10f, 6.6f, 1.3f, 1.0f, false);
+            Sconce(13.5f, 5.2f);
+            Sconce(30.5f, 5.0f);
+        }
+
+        void Kitchen()
+        {
+            // backsplash tiles
+            for (float bx = 17.25f; bx < 31; bx += 0.5f)
+                for (float by = 2.65f; by < 4.2f; by += 0.5f)
+                    Q("tile", Art.Px, Ink(0.1f), bx, by, 0.44f, 0.44f, -86);
+            // counters and cupboards
+            Q("counter", Art.Px, Ink(0.2f), 24f, 1.65f, 14f, 1.3f, -85);
+            Q("top", Art.Px, Ink(0.28f), 24f, 2.35f, 14.4f, 0.16f, -84);
+            for (float cx = 18f; cx < 31; cx += 2f)
+            {
+                Q("cupDoor", Art.Px, Ink(0.1f), cx, 1.62f, 1.7f, 1.05f, -84);
+                Q("handle", Art.Px, Art.A(light, 0.6f), cx + 0.55f, 1.85f, 0.06f, 0.3f, -83);
+                Q("upper", Art.Px, Ink(0.18f), cx, 5.6f, 1.8f, 1.4f, -85);
+                Q("upHandle", Art.Px, Art.A(light, 0.5f), cx + 0.55f, 5.2f, 0.06f, 0.28f, -84);
+            }
+            // fridge with two drawings on it
+            Q("fridge", Art.Round, Ink(0.32f), 3.3f, 3.4f, 2.2f, 4.8f, -85);
+            Q("fridgeLine", Art.Px, Ink(0.45f), 3.3f, 4.2f, 2.1f, 0.06f, -84);
+            Q("fridgeHandle", Art.Px, Ink(0.6f), 2.5f, 3.4f, 0.08f, 0.8f, -84);
+            Q("drawing", Art.Px, Art.A(Pal.MinaCoat, 0.6f), 3.0f, 5f, 0.55f, 0.65f, -83);
+            Q("drawing", Art.Px, Art.A(Pal.EliCoat, 0.6f), 3.8f, 4.85f, 0.55f, 0.65f, -83);
+            // table with the birthday cake: two candles
+            Q("table", Art.Px, Ink(0.26f), 9f, 2.55f, 3.2f, 0.18f, -84);
+            Q("leg", Art.Px, Ink(0.26f), 7.7f, 1.75f, 0.14f, 1.5f, -84);
+            Q("leg", Art.Px, Ink(0.26f), 10.3f, 1.75f, 0.14f, 1.5f, -84);
+            Q("cake", Art.Round, Art.A(eli ? new Color(0.6f, 0.75f, 0.95f) : new Color(1f, 0.92f, 0.85f), 0.85f), 9f, 2.95f, 1.2f, 0.62f, -83);
+            Q("icing", Art.Px, Art.A(Pal.MinaCoat, 0.7f), 9f, 3.12f, 1.2f, 0.1f, -82);
+            Q("candle", Art.Px, Art.A(Pal.MinaScarf, 0.9f), 8.75f, 3.45f, 0.07f, 0.35f, -82);
+            Q("candle", Art.Px, Art.A(Pal.EliScarf, 0.9f), 9.25f, 3.45f, 0.07f, 0.35f, -82);
+            Q("flame", Art.Circle, Art.A(light, 1f), eli ? 9.25f : 8.75f, 3.7f, 0.1f, 0.16f, -81);
+            Glow(eli ? 9.25f : 8.75f, 3.7f, 1.3f, 1.3f, 0.5f, true);
+            // pendant lamp and window
+            Q("cord", Art.Px, Ink(0.5f), 9f, 8.4f, 0.05f, 2.2f, -84);
+            Q("pendant", Art.Tri, Art.A(Color.Lerp(light, ink, 0.4f), 0.9f), 9f, 7.1f, 1.1f, 0.6f, -83, false, 180);
+            Glow(9f, 6.6f, 5f, 4.5f, 0.2f);
+            Window(24f, 7.6f, 2.4f, 1.6f);
+            // hanging pans
+            for (int i = 0; i < 3; i++)
+            {
+                float px = 13.5f + i * 1.1f;
+                Q("hook", Art.Px, Ink(0.4f), px, 7.9f, 0.04f, 0.8f, -84);
+                Q("pan", Art.Circle, Ink(0.4f), px, 7.3f, 0.6f, 0.6f, -84);
+            }
+        }
+
+        void Hallway()
+        {
+            Door(5f, 1.8f, 3.6f);
+            Door(16f, 1.8f, 3.6f);
+            Door(27f, 1.8f, 3.6f);
+            Sconce(10.5f, 4.7f);
+            Sconce(21.5f, 4.7f);
+            Frame(10.5f, 6.6f, 1.4f, 1.1f, true);
+            Frame(21.5f, 6.4f, 1.0f, 1.2f, false);
+            Frame(2f, 6.2f, 0.9f, 0.9f, false);
+            Frame(30.5f, 6.5f, 1.1f, 0.9f, false);
+            // a long rug runner and a coat rack
+            Q("rug", Art.Px, Art.A(eli ? Pal.EliAccent : Pal.MinaCoat, 0.25f), 16f, 1.09f, 26f, 0.14f, -80);
+            Q("rack", Art.Px, Ink(0.5f), 13f, 2.6f, 0.1f, 3.2f, -84);
+            Q("coatM", Art.Round, Art.A(Pal.MinaCoat, 0.55f), 12.8f, 3.3f, 0.5f, 1.0f, -83);
+            Q("coatE", Art.Round, Art.A(Pal.EliCoat, 0.55f), 13.25f, 3.25f, 0.45f, 0.95f, -83);
+        }
+
+        void Rooftops()
+        {
+            // chimneys and antennas on the roofs around them
+            float[] cx = { 2.5f, 9.5f, 19f, 27.5f };
+            foreach (float x in cx)
+            {
+                Q("chimney", Art.Px, Ink(0.16f), x, 2.0f, 0.9f, 2f, -85);
+                Q("cap", Art.Px, Ink(0.2f), x, 3.05f, 1.15f, 0.18f, -84);
+            }
+            Q("antenna", Art.Px, Ink(0.4f), 14f, 3.2f, 0.07f, 4.4f, -85);
+            Q("bar", Art.Px, Ink(0.4f), 14f, 4.8f, 1.6f, 0.06f, -85);
+            Q("bar", Art.Px, Ink(0.4f), 14f, 4.3f, 1.1f, 0.06f, -85);
+            // water tower in the distance
+            QA("tower", Art.Round, Art.A(ink, 0.13f), MX(23f), 6.6f, 2.2f, 1.8f, -88, false, 0, farT);
+            QA("towerLegs", Art.Px, Art.A(ink, 0.1f), MX(23f), 4.6f, 1.6f, 2.4f, -88, false, 0, farT);
+            // string lights across the roofs
+            for (int i = 0; i <= 26; i++)
+            {
+                float t = i / 26f, x = 1.5f + t * 29f, y = 8.2f - Mathf.Sin(t * Mathf.PI * 2f) * 0.25f - Mathf.Sin(t * Mathf.PI) * 0.5f;
+                Q("wire", Art.Px, Ink(0.3f), x, y + 0.05f, 1.15f, 0.03f, -84);
+                Color bc = i % 3 == 0 ? Pal.MinaScarf : i % 3 == 1 ? Pal.EliAccent : Pal.MinaAccent;
+                Q("bulb", Art.Circle, Art.A(bc, 0.9f), x, y - 0.1f, 0.14f, 0.18f, -83);
+                var gl = Q("bulbGlow", Art.Glow, Art.A(bc, 0.25f), x, y - 0.1f, 0.9f, 0.9f, -82, true);
+                lamps.Add(new Lamp { sr = gl, a = 0.25f, ph = i * 0.7f, flicker = false });
+            }
+        }
+
+        void Street(bool storm)
+        {
+            float[] posts = { 3f, 12.5f, 21.5f, 30f };
+            foreach (float x in posts)
+            {
+                Q("pole", Art.Px, Ink(0.6f), x, 3.1f, 0.14f, 4.2f, -84);
+                Q("arm", Art.Px, Ink(0.6f), x + 0.35f, 5.15f, 0.8f, 0.1f, -84);
+                Q("head", Art.Round, Art.A(Color.Lerp(light, Color.white, 0.4f), 0.95f), x + 0.7f, 5.0f, 0.42f, 0.22f, -83);
+                Glow(x + 0.7f, 3.6f, 3.4f, 4.6f, storm ? 0.22f : 0.18f, storm);
+                Q("puddle", Art.Glow, Art.A(light, 0.12f), x + 0.7f, 1.05f, 2.4f, 0.3f, -80, true);
+            }
+            // a parked car, a bench, a traffic light, a sign
+            Q("carBody", Art.Round, Ink(0.25f), 17f, 1.65f, 3.6f, 1.0f, -84);
+            Q("carTop", Art.Round, Ink(0.25f), 16.8f, 2.35f, 2.0f, 0.8f, -84);
+            Q("carWin", Art.Round, Art.A(light, 0.25f), 16.8f, 2.35f, 1.6f, 0.5f, -83);
+            Q("wheel", Art.Circle, Ink(0.7f), 15.9f, 1.2f, 0.6f, 0.6f, -83);
+            Q("wheel", Art.Circle, Ink(0.7f), 18.2f, 1.2f, 0.6f, 0.6f, -83);
+            Q("bench", Art.Px, Ink(0.22f), 7.5f, 1.65f, 1.8f, 0.14f, -84);
+            Q("benchBack", Art.Px, Ink(0.22f), 7.5f, 2.15f, 1.8f, 0.1f, -84);
+            Q("benchLeg", Art.Px, Ink(0.22f), 6.8f, 1.3f, 0.1f, 0.6f, -84);
+            Q("benchLeg", Art.Px, Ink(0.22f), 8.2f, 1.3f, 0.1f, 0.6f, -84);
+            Q("tlPole", Art.Px, Ink(0.6f), 26f, 2.8f, 0.12f, 3.6f, -84);
+            Q("tlBox", Art.Round, Ink(0.7f), 26f, 4.9f, 0.5f, 1.2f, -83);
+            Q("tlRed", Art.Circle, Art.A(new Color(1f, 0.3f, 0.25f), 0.9f), 26f, 5.3f, 0.26f, 0.26f, -82);
+            Glow(26f, 5.3f, 1.2f, 1.2f, 0.35f, false);
+            Q("signPole", Art.Px, Ink(0.5f), 10f, 2.2f, 0.08f, 2.4f, -84);
+            Q("sign", Art.Px, Art.A(eli ? Pal.EliAccent : Pal.MinaAccent, 0.25f), 10f, 3.4f, 1.2f, 0.35f, -83);
+            if (storm)
+            {
+                // bare trees bending in the wind
+                foreach (float x in new[] { 6f, 24f })
+                {
+                    var tr = Holder("tree", x, 1f);
+                    QL(tr, "trunk", Art.Px, Ink(0.5f), 0, 1.6f, 0.3f, 3.2f, -85);
+                    QL(tr, "branch", Art.Px, Ink(0.45f), 0.5f, 2.8f, 1.2f, 0.12f, -85);
+                    QL(tr, "branch", Art.Px, Ink(0.45f), -0.45f, 2.2f, 1.0f, 0.1f, -85);
+                    floaters.Add(new Floater { t = tr, bp = tr.localPosition, ph = x, rot = 0 });
+                }
+            }
+        }
+
+        void Crack()
+        {
+            // Between the worlds: pieces of the house drift in the dark.
+            Color voidLo = eli ? new Color(0.02f, 0.02f, 0.06f) : new Color(0.25f, 0.12f, 0.16f);
+            Color voidHi = eli ? new Color(0.05f, 0.06f, 0.14f) : new Color(0.45f, 0.24f, 0.26f);
+            QA("void", Art.Gradient(voidHi, voidLo), Color.white, g.W / 2f, 6f, g.W + 16, 12, -99);
+            var w =Holder("fWindow", 5f, 6.3f, -8f);
+            QL(w, "f", Art.Px, Ink(0.45f), 0, 0, 1.8f, 2.0f); QL(w, "s", Art.Px, Art.A(light, 0.25f), 0, 0, 1.5f, 1.7f);
+            QL(w, "b", Art.Px, Ink(0.45f), 0, 0, 0.08f, 1.7f); QL(w, "b", Art.Px, Ink(0.45f), 0, 0, 1.5f, 0.08f);
+            var fr = Holder("fFrame", 10.5f, 7.7f, 6f);
+            QL(fr, "f", Art.Px, Ink(0.5f), 0, 0, 1.2f, 1.4f); QL(fr, "p", Art.Px, Art.A(light, 0.3f), 0, 0, 1.0f, 1.2f);
+            QL(fr, "k1", Art.Circle, Art.A(Pal.MinaCoat, 0.6f), -0.2f, -0.1f, 0.3f, 0.4f); QL(fr, "k2", Art.Circle, Art.A(Pal.EliCoat, 0.6f), 0.2f, -0.1f, 0.3f, 0.4f);
+            var ch = Holder("fChair", 21.5f, 5.6f, 14f);
+            QL(ch, "seat", Art.Px, Ink(0.45f), 0, 0, 1.0f, 0.14f); QL(ch, "back", Art.Px, Ink(0.45f), -0.43f, 0.55f, 0.12f, 1.1f);
+            QL(ch, "leg", Art.Px, Ink(0.45f), -0.4f, -0.45f, 0.1f, 0.8f); QL(ch, "leg", Art.Px, Ink(0.45f), 0.4f, -0.45f, 0.1f, 0.8f);
+            var dr = Holder("fDoor", 27f, 6.2f, -10f);
+            QL(dr, "d", Art.Round, Ink(0.4f), 0, 0, 1.3f, 2.5f); QL(dr, "k", Art.Circle, Art.A(light, 0.6f), 0.4f, 0, 0.14f, 0.14f);
+            var ck = Holder("fCake", 16f, 8.2f, 4f);
+            QL(ck, "c", Art.Round, Art.A(light, 0.35f), 0, 0, 0.9f, 0.45f); QL(ck, "c1", Art.Px, Art.A(Pal.MinaScarf, 0.7f), -0.15f, 0.35f, 0.06f, 0.28f); QL(ck, "c2", Art.Px, Art.A(Pal.EliScarf, 0.7f), 0.15f, 0.35f, 0.06f, 0.28f);
+            var sh = Holder("fShoes", 2.5f, 3.6f, 20f);
+            QL(sh, "s1", Art.Round, Art.A(Pal.MinaCoat, 0.6f), -0.2f, 0, 0.3f, 0.16f); QL(sh, "s2", Art.Round, Art.A(Pal.EliCoat, 0.6f), 0.2f, 0, 0.3f, 0.16f);
+            foreach (var t in new[] { w, fr, ch, dr, ck, sh })
+                floaters.Add(new Floater { t = t, bp = t.localPosition, ph = t.localPosition.x * 1.7f, rot = t.localEulerAngles.z });
+        }
+
+        // ---------------------------------------------------------------- animate
+        void UpdateDressing(float t, float dt)
+        {
+            foreach (var l in lamps)
+            {
+                float k;
+                if (l.flicker) k = Mathf.PerlinNoise(t * 7f, l.ph) > 0.22f ? 0.9f + 0.1f * Mathf.Sin(t * 30 + l.ph) : 0.25f;
+                else k = 0.85f + 0.15f * Mathf.Sin(t * 1.6f + l.ph);
+                l.sr.color = Art.A(l.sr.color, l.a * k);
+            }
+            bool storm = L.scene == "storm";
+            foreach (var f in floaters)
+            {
+                if (storm)
+                {
+                    float gust = Mathf.Sin(t * 1.3f + f.ph) * 4f + Mathf.Sin(t * 3.1f + f.ph) * 2f;
+                    f.t.localRotation = Quaternion.Euler(0, 0, 6f + gust); // the wind blows left in both worlds
+                }
+                else
+                {
+                    f.t.localPosition = f.bp + new Vector3(0, Mathf.Sin(t * 0.6f + f.ph) * 0.25f, 0);
+                    f.t.localRotation = Quaternion.Euler(0, 0, f.rot + Mathf.Sin(t * 0.4f + f.ph) * 6f);
+                }
+            }
+        }
+    }
+}

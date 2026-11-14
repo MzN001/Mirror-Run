@@ -4,7 +4,7 @@ using UnityEngine;
 namespace MirrorRun
 {
     // Draws one world from its Grid. Eli's world is the same code under a parent with scale.y = -1.
-    public class WorldView : MonoBehaviour
+    public partial class WorldView : MonoBehaviour
     {
         public Grid g;
         public bool eli;
@@ -51,34 +51,44 @@ namespace MirrorRun
 
             Color far = eli ? (L.storm ? Pal.EliStormFar : Pal.EliSkyFar) : (L.storm ? Pal.MinaStormFar : Pal.MinaSkyFar);
             Color near = eli ? (L.storm ? Pal.EliStormNear : Pal.EliSkyNear) : (L.storm ? Pal.MinaStormNear : Pal.MinaSkyNear);
+            skyNear = near; skyFar = far;
             Art.Quad("sky", T, Art.Gradient(near, far), Color.white, new Vector2(W / 2f, (H + 3) / 2f), new Vector2(W + 16, H + 3), -100);
 
-            // sun / moon, mirrored positions
-            float ox = eli ? 6f : 25f;
-            Color orb = eli ? new Color(0.6f, 0.75f, 1f) : new Color(1f, 0.85f, 0.5f);
-            Art.Quad("orbGlow", T, Art.Glow, Art.A(orb, L.storm ? 0.15f : 0.45f), new Vector2(ox, H - 2f), new Vector2(7, 7), -95, true);
-            Art.Quad("orb", T, Art.Circle, Art.A(Color.Lerp(orb, Color.white, .5f), L.storm ? 0.2f : 0.8f), new Vector2(ox, H - 2f), new Vector2(1.6f, 1.6f), -94);
+            // Far layer: moves slower than the camera for depth.
+            farT = new GameObject("far").transform; farT.SetParent(T, false);
+
+            bool inside = IsInterior(L.scene);
+            if (!inside)
+            {
+                // sun / moon, mirrored positions
+                float ox = eli ? 6f : 25f;
+                Color orb = eli ? new Color(0.6f, 0.75f, 1f) : new Color(1f, 0.85f, 0.5f);
+                Art.Quad("orbGlow", farT, Art.Glow, Art.A(orb, L.storm ? 0.15f : 0.45f), new Vector2(ox, H - 2f), new Vector2(7, 7), -95, true);
+                Art.Quad("orb", farT, Art.Circle, Art.A(Color.Lerp(orb, Color.white, .5f), L.storm ? 0.2f : 0.8f), new Vector2(ox, H - 2f), new Vector2(1.6f, 1.6f), -94);
+            }
 
             // Skyline: same random houses in both worlds, mirrored. Parallel universes.
             var rnd = new System.Random(seed);
             float x = -4;
             Color houseC = Color.Lerp(near, eli ? Color.black : new Color(0.55f, 0.3f, 0.25f), eli ? 0.45f : 0.35f);
-            while (x < W + 4)
+            while (!inside && L.scene != "crack" && x < W + 4)
             {
                 float w = 2 + (float)rnd.NextDouble() * 3f, h = 1.5f + (float)rnd.NextDouble() * 4.5f;
                 float hx = eli ? W - x - w : x;
-                Art.Quad("house", T, Art.Px, Art.A(houseC, 0.55f), new Vector2(hx + w / 2, 1 + h / 2), new Vector2(w, h), -90);
-                Art.Quad("roof", T, Art.Tri, Art.A(houseC, 0.55f), new Vector2(hx + w / 2, 1 + h + 0.45f), new Vector2(w + 0.3f, 0.9f), -90);
+                Art.Quad("house", farT, Art.Px, Art.A(houseC, 0.55f), new Vector2(hx + w / 2, 1 + h / 2), new Vector2(w, h), -90);
+                Art.Quad("roof", farT, Art.Tri, Art.A(houseC, 0.55f), new Vector2(hx + w / 2, 1 + h + 0.45f), new Vector2(w + 0.3f, 0.9f), -90);
                 for (int wy = 0; wy < (int)(h / 1.2f); wy++)
                     for (int wx = 0; wx < (int)(w / 1.1f); wx++)
                     {
                         bool lit = rnd.NextDouble() < 0.5;
                         Color wc = eli ? (lit ? new Color(0.4f, 0.7f, 1f, 0.35f) : new Color(0.2f, 0.25f, 0.4f, 0.3f))
                                        : (lit ? new Color(1f, 0.95f, 0.7f, 0.6f) : new Color(0.8f, 0.5f, 0.4f, 0.35f));
-                        Art.Quad("win", T, Art.Px, wc, new Vector2(hx + 0.55f + wx * 1.1f, 1.7f + wy * 1.2f), new Vector2(0.4f, 0.55f), -89);
+                        Art.Quad("win", farT, Art.Px, wc, new Vector2(hx + 0.55f + wx * 1.1f, 1.7f + wy * 1.2f), new Vector2(0.4f, 0.55f), -89);
                     }
                 x += w + 0.3f + (float)rnd.NextDouble() * 1.5f;
             }
+
+            Dress(seed);
 
             for (int tx = 0; tx < W; tx++)
                 for (int r = 0; r < H; r++)
@@ -360,6 +370,7 @@ namespace MirrorRun
             }
 
             overlay.color = Art.A(Color.white, blend * 0.75f);
+            UpdateDressing(t, dt);
         }
     }
 }

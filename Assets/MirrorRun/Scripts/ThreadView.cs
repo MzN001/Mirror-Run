@@ -12,6 +12,7 @@ namespace MirrorRun
         LineRenderer core, glow;
         public SiblingView a, b;
         public float closeness, beat, whiten, alphaMul = 1f, extraWidth;
+        public float touch; // 1 while their hands meet at the seam
         public bool synced;
         readonly Vector3[] pts = new Vector3[N];
 
@@ -75,9 +76,10 @@ namespace MirrorRun
             core.SetPositions(pts);
             glow.SetPositions(pts);
 
-            float bright = Mathf.Lerp(0.35f, 1f, closeness) * alphaMul;
-            Color ca = Color.Lerp(new Color(1f, 0.72f, 0.38f), Color.white, Mathf.Max(whiten, synced ? 0.6f : 0));
-            Color cb = Color.Lerp(new Color(0.42f, 0.86f, 1f), Color.white, Mathf.Max(whiten, synced ? 0.6f : 0));
+            float bright = Mathf.Lerp(0.35f, 1f, Mathf.Max(closeness, touch)) * alphaMul;
+            float wh = Mathf.Max(whiten, synced ? 0.6f : 0, touch * 0.7f);
+            Color ca = Color.Lerp(new Color(1f, 0.72f, 0.38f), Color.white, wh);
+            Color cb = Color.Lerp(new Color(0.42f, 0.86f, 1f), Color.white, wh);
             Color mid = Color.Lerp(Color.Lerp(ca, cb, .5f), Color.white, 0.4f);
             var grad = new Gradient();
             grad.SetKeys(
@@ -88,7 +90,7 @@ namespace MirrorRun
             g2.SetKeys(grad.colorKeys, new[] { new GradientAlphaKey(bright * 0.35f, 0), new GradientAlphaKey(bright * 0.25f, 0.5f), new GradientAlphaKey(bright * 0.35f, 1) });
             glow.colorGradient = g2;
 
-            float w = (0.04f + 0.06f * closeness) * (1 + beat * 0.8f) + extraWidth;
+            float w = (0.04f + 0.06f * closeness) * (1 + beat * 0.8f) + extraWidth + touch * 0.04f;
             core.widthMultiplier = w;
             glow.widthMultiplier = w * 6f + 0.1f;
 
