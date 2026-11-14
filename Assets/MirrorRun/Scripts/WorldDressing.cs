@@ -18,10 +18,61 @@ namespace MirrorRun
 
         public static bool IsInterior(string s) => s == "stairs" || s == "kitchen" || s == "hall";
 
+        // ---------------------------------------------------------------- materials
+        string TileKind()
+        {
+            switch (L.scene)
+            {
+                case "stairs": case "kitchen": case "hall": return "wood";
+                case "roof": return "shingle";
+                case "street": case "storm": return "stone";
+                case "crack": return "crystal";
+                default: return "brick";
+            }
+        }
+
+        Color MaterialTint()
+        {
+            Color c;
+            switch (TileKind())
+            {
+                case "wood": c = eli ? new Color(0.36f, 0.45f, 0.66f) : new Color(0.78f, 0.5f, 0.32f); break;
+                case "shingle": c = eli ? new Color(0.3f, 0.38f, 0.6f) : new Color(0.7f, 0.36f, 0.3f); break;
+                case "stone": c = eli ? new Color(0.36f, 0.42f, 0.58f) : new Color(0.62f, 0.5f, 0.44f); break;
+                case "crystal": c = eli ? new Color(0.38f, 0.46f, 0.9f) : new Color(0.75f, 0.45f, 0.62f); break;
+                default: c = eli ? new Color(0.32f, 0.4f, 0.62f) : new Color(0.74f, 0.42f, 0.32f); break;
+            }
+            return c;
+        }
+
+        string EdgeKind()
+        {
+            switch (L.scene)
+            {
+                case "door": case "street": return eli ? "frost" : "grass";
+                case "storm": return eli ? "frost" : "moss";
+                case "roof": return eli ? "snow" : "moss";
+                case "crack": return "crystal";
+                default: return null; // interiors: floors stay clean
+            }
+        }
+
+        Color EdgeTint(string k)
+        {
+            switch (k)
+            {
+                case "grass": return new Color(0.78f, 0.7f, 0.34f);
+                case "moss": return new Color(0.5f, 0.58f, 0.3f);
+                case "crystal": return eli ? new Color(0.55f, 0.75f, 1f, 0.9f) : new Color(1f, 0.7f, 0.85f, 0.9f);
+                default: return new Color(0.82f, 0.92f, 1f, 0.95f); // frost, snow
+            }
+        }
+
         // Called by Game every frame: the far layer drifts slower than the camera.
         public void Parallax(float camX)
         {
             if (farT) farT.localPosition = new Vector3(camX * 0.35f, 0, 0);
+            if (midT) midT.localPosition = new Vector3(camX * 0.15f, 0, 0);
         }
 
         // ---------------------------------------------------------------- helpers
@@ -72,6 +123,16 @@ namespace MirrorRun
             wallHi = eli ? new Color(0.11f, 0.16f, 0.3f) : new Color(0.96f, 0.8f, 0.64f);
             var rnd = new System.Random(seed + 7);
 
+            bool outside = !IsInterior(L.scene) && L.scene != "crack";
+            if (outside)
+            {
+                Clouds(rnd, L.storm ? 9 : 7);
+                if (!L.storm) Rays();
+                if (L.scene != "door") MidLayer(rnd);
+                Fog();
+            }
+            if (L.scene == "crack") Nebula(rnd);
+
             switch (L.scene)
             {
                 case "door": FrontDoor(); break;
@@ -82,6 +143,81 @@ namespace MirrorRun
                 case "street": Street(false); break;
                 case "storm": Street(true); break;
                 case "crack": Stars(rnd, 90, eli ? 0.8f : 0.5f); Crack(); break;
+            }
+        }
+
+        // ---------------------------------------------------------------- atmosphere
+        class Drifter { public Transform t; public float speed; }
+        readonly List<Drifter> drifters = new List<Drifter>();
+        Transform midT;
+
+        void Clouds(System.Random rnd, int n)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                float w = 3.5f + (float)rnd.NextDouble() * 5f;
+                float x = -6 + (float)rnd.NextDouble() * (g.W + 12), y = 6.6f + (float)rnd.NextDouble() * 4f;
+                Color c = eli ? (L.storm ? new Color(0.14f, 0.17f, 0.3f, 0.85f) : new Color(0.38f, 0.5f, 0.78f, 0.38f))
+                              : (L.storm ? new Color(0.48f, 0.44f, 0.52f, 0.85f) : new Color(1f, 0.86f, 0.76f, 0.6f));
+                var sr = QA("cloud", Art.Cloud(i % 3), c, x, y, w, w * 0.5f, -92, false, 0, farT);
+                if ((i & 1) == 1) sr.flipX = true;
+                drifters.Add(new Drifter { t = sr.transform, speed = (L.storm ? 1.1f : 0.18f) + (float)rnd.NextDouble() * 0.25f });
+            }
+        }
+
+        void Rays()
+        {
+            // shafts of light from the sun (Mina) or the moon (Eli)
+            float ox = eli ? 6f : 25f, oy = g.H - 2f;
+            for (int i = 0; i < 6; i++)
+            {
+                float ang = (eli ? 1 : -1) * (12f + i * 9f) + (i % 2 == 0 ? 3 : -2);
+                float w = 1.2f + (i % 3) * 0.9f;
+                var sr = QA("ray", Art.Ray, Art.A(light, eli ? 0.06f : 0.09f), ox, oy, w, 15f, -93, true, ang, farT);
+                lamps.Add(new Lamp { sr = sr, a = sr.color.a, ph = i * 1.9f, flicker = false });
+            }
+        }
+
+        void MidLayer(System.Random rnd)
+        {
+            midT = new GameObject("mid").transform; midT.SetParent(transform, false);
+            Color c = Color.Lerp(skyNear, eli ? new Color(0.02f, 0.03f, 0.08f) : new Color(0.42f, 0.22f, 0.2f), eli ? 0.55f : 0.5f);
+            float x = -6;
+            while (x < g.W + 6)
+            {
+                float w = 3 + (float)rnd.NextDouble() * 4f, h = 2.2f + (float)rnd.NextDouble() * 3.2f;
+                float hx = eli ? g.W - x - w : x;
+                QA("midHouse", Art.Px, Art.A(c, 0.7f), hx + w / 2, 1 + h / 2, w, h, -87, false, 0, midT);
+                QA("midRoof", Art.Tri, Art.A(c, 0.7f), hx + w / 2, 1 + h + 0.55f, w + 0.4f, 1.1f, -87, false, 0, midT);
+                if (rnd.NextDouble() < 0.6)
+                    QA("midChimney", Art.Px, Art.A(c, 0.7f), hx + w * 0.75f, 1 + h + 0.6f, 0.45f, 1.1f, -87, false, 0, midT);
+                for (int k = 0; k < 2; k++)
+                    if (rnd.NextDouble() < 0.55)
+                    {
+                        float wx = hx + 0.8f + (float)rnd.NextDouble() * (w - 1.6f), wy = 1.6f + (float)rnd.NextDouble() * (h - 1.2f);
+                        QA("midWin", Art.Px, Art.A(light, eli ? 0.5f : 0.65f), wx, wy, 0.42f, 0.55f, -86, false, 0, midT);
+                        var gl = QA("midWinGlow", Art.Glow, Art.A(light, 0.18f), wx, wy, 1.6f, 1.6f, -86, true, 0, midT);
+                        lamps.Add(new Lamp { sr = gl, a = 0.18f, ph = wx, flicker = false });
+                    }
+                x += w + 0.6f + (float)rnd.NextDouble() * 2f;
+            }
+        }
+
+        void Fog()
+        {
+            Color f = L.storm ? Color.Lerp(skyNear, Color.gray, 0.3f) : skyNear;
+            QA("fogFar", Art.Gradient(Art.A(f, 0.32f), Art.A(f, 0f)), Color.white, g.W / 2f, 2.6f, g.W + 16, 3.4f, -88);
+            QA("fogNear", Art.Gradient(Art.A(f, 0.18f), Art.A(f, 0f)), Color.white, g.W / 2f, 1.7f, g.W + 16, 1.6f, -85);
+        }
+
+        void Nebula(System.Random rnd)
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                float x = (float)rnd.NextDouble() * g.W, y = 4f + (float)rnd.NextDouble() * 6f, w = 8f + (float)rnd.NextDouble() * 8f;
+                Color c = i % 2 == 0 ? (eli ? new Color(0.3f, 0.45f, 1f, 0.16f) : new Color(1f, 0.5f, 0.7f, 0.14f)) : new Color(0.7f, 0.5f, 1f, 0.12f);
+                var sr = QA("nebula", Art.Cloud(i % 3), c, x, y, w, w * 0.55f, -97, true, 0, farT);
+                drifters.Add(new Drifter { t = sr.transform, speed = 0.08f + (float)rnd.NextDouble() * 0.1f });
             }
         }
 
@@ -103,6 +239,12 @@ namespace MirrorRun
             Q("winBarH", Art.Px, Ink(0.6f), x, y, w, 0.1f, -84);
             Q("sill", Art.Px, Ink(0.7f), x, y - h / 2 - 0.15f, w + 0.6f, 0.15f, -84);
             Glow(x, y - h / 2 - 1.4f, w * 2.4f, 3f, 0.12f);
+            // light shafts falling through the window into the room
+            for (int i = 0; i < 2; i++)
+            {
+                var sr = Q("shaft", Art.Ray, Art.A(light, eli ? 0.07f : 0.1f), x + (i - 0.5f) * w * 0.4f, y + h / 2, w * (0.7f + i * 0.3f), 8f, -85, true, -22f - i * 6f);
+                lamps.Add(new Lamp { sr = sr, a = sr.color.a, ph = x + i, flicker = false });
+            }
         }
 
         void Frame(float x, float y, float w, float h, bool family)
@@ -372,6 +514,13 @@ namespace MirrorRun
                 if (l.flicker) k = Mathf.PerlinNoise(t * 7f, l.ph) > 0.22f ? 0.9f + 0.1f * Mathf.Sin(t * 30 + l.ph) : 0.25f;
                 else k = 0.85f + 0.15f * Mathf.Sin(t * 1.6f + l.ph);
                 l.sr.color = Art.A(l.sr.color, l.a * k);
+            }
+            foreach (var d in drifters)
+            {
+                var p = d.t.localPosition;
+                p.x -= d.speed * dt;
+                if (p.x < -10) p.x = g.W + 10;
+                d.t.localPosition = p;
             }
             bool storm = L.scene == "storm";
             foreach (var f in floaters)

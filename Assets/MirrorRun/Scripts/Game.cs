@@ -25,6 +25,7 @@ namespace MirrorRun
         bool touching; float touchCool; SpriteRenderer touchGlow;
         float dustM, dustE;
         AudioLowPassFilter musicLP;
+        PostFX post;
         int li; LevelDef L; Sim sim; Transform root;
         WorldView topV, botV; SiblingView minaV, eliV; ThreadView thread;
         Fx fx;
@@ -76,6 +77,12 @@ namespace MirrorRun
 
             vignette = Art.Quad("vignette", cam.transform, Art.Vignette, Color.white, Vector2.zero, Vector2.one, 90);
             vignette.transform.localPosition = new Vector3(0, 0, 5);
+
+            // HDR + cinematic post-processing. The old sprite vignette stays as a fallback.
+            cam.allowHDR = true; cam.allowMSAA = false;
+            post = cam.GetComponent<PostFX>();
+            if (post == null) post = cam.gameObject.AddComponent<PostFX>();
+            vignette.enabled = !SystemInfo.supportsImageEffects;
 
             seamGlow = Art.Quad("seamGlow", transform, Art.Glow, new Color(0.9f, 0.8f, 1f, 0.3f), Vector2.zero, new Vector2(46, 0.9f), 15, true);
             seamLine = Art.Quad("seam", transform, Art.Px, new Color(1f, 0.95f, 1f, 0.6f), Vector2.zero, new Vector2(46, 0.05f), 16, true);
@@ -703,6 +710,12 @@ namespace MirrorRun
             cam.transform.position = camBase + (Vector3)camPos + (Vector3)(Random.insideUnitCircle * shake * shake * 1.2f);
             if (topV) topV.Parallax(camPos.x);
             if (botV) botV.Parallax(camPos.x);
+            if (post)
+            {
+                post.seamY = cam.WorldToViewportPoint(Vector3.zero).y;
+                post.blend = topV ? topV.blend : 0;
+                post.intensity = L != null && L.storm ? 0.85f : 0.7f;
+            }
 
             TouchMoment(dt);
             RunDust(dt);

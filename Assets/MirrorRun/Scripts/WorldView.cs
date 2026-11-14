@@ -118,10 +118,29 @@ namespace MirrorRun
                 case '#':
                 {
                     var list = new List<SpriteRenderer>();
+                    // textured material, darker the deeper it sits under other tiles
+                    int depth = 0;
+                    for (int k = 1; k <= 3; k++) if (SolidChar(g.At(x, r + k))) depth++; else break;
                     float var = 0.93f + 0.12f * Mathf.PerlinNoise(x * 0.37f + (eli ? 50 : 0), r * 0.41f);
-                    list.Add(Art.Quad("tile", T, Art.Px, tileC * var + new Color(0, 0, 0, 1 - var), ctr, new Vector2(1.02f, 1.02f), 0));
-                    if (!SolidChar(g.At(x, r + 1)) && !(x < 0))
-                        list.Add(Art.Quad("edge", T, Art.Px, edgeC, new Vector2(x + .5f, r + 0.93f), new Vector2(1.02f, 0.14f), 1));
+                    float shade = var * (1f - 0.12f * depth);
+                    int variant = (x * 7 + r * 13 + (eli ? 3 : 0)) & 3;
+                    Color tint = MaterialTint() * shade; tint.a = 1;
+                    list.Add(Art.Quad("tile", T, Art.TileSprite(TileKind(), variant), tint, ctr, new Vector2(1.02f, 1.02f), 0));
+                    bool exposed = !SolidChar(g.At(x, r + 1)) && !(x < 0);
+                    if (exposed)
+                    {
+                        list.Add(Art.Quad("edge", T, Art.Px, Art.A(edgeC, 0.85f), new Vector2(x + .5f, r + 0.95f), new Vector2(1.02f, 0.09f), 1));
+                        list.Add(Art.Quad("lip", T, Art.Shade, Art.A(Color.white, 0.12f), new Vector2(x + .5f, r + 0.82f), new Vector2(1.02f, 0.18f), 1, false, 180));
+                        string ek = EdgeKind();
+                        if (ek != null)
+                        {
+                            var deco = Art.Quad("deco", T, Art.EdgeSprite(ek), EdgeTint(ek), new Vector2(x + .5f, r + 0.9f), new Vector2(1.05f, ek == "snow" ? 0.4f : 0.45f), 3);
+                            if (((x * 31 + r * 17) & 1) == 1) deco.transform.localScale = new Vector3(-deco.transform.localScale.x, deco.transform.localScale.y, 1);
+                        }
+                    }
+                    // soft shadow under overhangs
+                    if (r > 0 && !SolidChar(g.At(x, r - 1)) && g.At(x, r - 1) != 'v')
+                        list.Add(Art.Quad("under", T, Art.Shade, Art.A(Color.white, 0.35f), new Vector2(x + .5f, r - 0.25f), new Vector2(1.02f, 0.5f), -1, false, 180));
                     if (r == 0) list.Add(Art.Quad("deep", T, Art.Px, Art.A(Color.black, 0.25f), new Vector2(x + .5f, 0.15f), new Vector2(1.02f, 0.3f), 1));
                     tiles[key] = list;
                     break;
@@ -131,7 +150,7 @@ namespace MirrorRun
                     var it = new Item { c = c, x = x, r = r };
                     var holder = new GameObject("crumble").transform; holder.SetParent(T, false); holder.localPosition = ctr;
                     it.t = holder; it.bp = ctr;
-                    it.a = Art.Quad("base", holder, Art.Px, Color.Lerp(tileC, edgeC, 0.2f), Vector2.zero, new Vector2(1.0f, 1.0f), 0);
+                    it.a = Art.Quad("base", holder, Art.TileSprite(TileKind(), 2), Color.Lerp(MaterialTint(), edgeC, 0.15f), Vector2.zero, new Vector2(1.0f, 1.0f), 0);
                     it.more.Add(Art.Quad("crack1", holder, Art.Px, Art.A(Color.black, 0.45f), new Vector2(-0.1f, 0.05f), new Vector2(0.05f, 0.7f), 1, false, 30));
                     it.more.Add(Art.Quad("crack2", holder, Art.Px, Art.A(Color.black, 0.45f), new Vector2(0.2f, -0.1f), new Vector2(0.05f, 0.5f), 1, false, -40));
                     it.more.Add(Art.Quad("edge", holder, Art.Px, Art.A(edgeC, 0.8f), new Vector2(0, 0.43f), new Vector2(1.0f, 0.12f), 1));
@@ -268,7 +287,7 @@ namespace MirrorRun
                         {
                             float k = ct / Sim.CrumbleTime;
                             it.t.localPosition = it.bp + (Vector3)(Random.insideUnitCircle * 0.06f * k);
-                            it.a.color = Color.Lerp(Color.Lerp(tileC, edgeC, 0.2f), new Color(1f, 0.4f, 0.3f), k * 0.5f);
+                            it.a.color = Color.Lerp(Color.Lerp(MaterialTint(), edgeC, 0.15f), new Color(1f, 0.4f, 0.3f), k * 0.5f);
                         }
                         break;
                     }

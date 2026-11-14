@@ -100,6 +100,189 @@ namespace MirrorRun
         }
 
         public static Color A(Color c, float a) { c.a = a; return c; }
+
+        // ------------------------------------------------------------------ detailed materials
+        // Greyscale surface textures (tinted per world by the sprite colour), 64 px per tile.
+        static readonly System.Collections.Generic.Dictionary<string, Sprite> cache = new System.Collections.Generic.Dictionary<string, Sprite>();
+
+        static Sprite Cached(string key, System.Func<Sprite> make)
+        {
+            if (cache.TryGetValue(key, out var s) && s != null) return s;
+            s = make(); cache[key] = s; return s;
+        }
+
+        static float H(float x, float y) { float h = Mathf.Sin(x * 127.1f + y * 311.7f) * 43758.5453f; return h - Mathf.Floor(h); }
+
+        static float Fbm(float x, float y, int oct = 4)
+        {
+            float a = 0.5f, s = 0, f = 1;
+            for (int i = 0; i < oct; i++) { s += a * Mathf.PerlinNoise(x * f + 17.3f * i, y * f + 9.1f * i); f *= 2; a *= 0.5f; }
+            return s;
+        }
+
+        // kind: brick, wood, shingle, stone, crystal. variant: 0..3
+        public static Sprite TileSprite(string kind, int variant) => Cached("tile_" + kind + variant, () =>
+        {
+            float vo = variant * 13.7f;
+            var t = Tex(64, 64, (u, v) =>
+            {
+                float n = Fbm(u * 3 + vo, v * 3 + vo);
+                float l;
+                switch (kind)
+                {
+                    case "brick":
+                    {
+                        int row = Mathf.FloorToInt(v * 4);
+                        float bu = u * 2 + (row % 2 == 0 ? 0 : 0.5f);
+                        int col = Mathf.FloorToInt(bu);
+                        float fu = bu - col, fv = v * 4 - row;
+                        float mortar = Mathf.Min(Mathf.Min(fu, 1 - fu) * 2.2f, Mathf.Min(fv, 1 - fv) * 1.1f);
+                        float face = 0.78f + (H(col + vo, row) - 0.5f) * 0.16f + (n - 0.5f) * 0.22f;
+                        face += fv > 0.82f ? 0.08f : 0; face -= fv < 0.16f ? 0.08f : 0;   // bevel
+                        l = mortar < 0.06f ? 0.5f + n * 0.1f : face;
+                        break;
+                    }
+                    case "wood":
+                    {
+                        int row = Mathf.FloorToInt(v * 3);
+                        float fv = v * 3 - row;
+                        float grain = Mathf.Sin((u * 9 + Fbm(u * 2 + row, v * 8 + vo, 3) * 5) * 6.283f) * 0.05f;
+                        float plank = 0.8f + (H(row + vo, 3) - 0.5f) * 0.14f + grain + (n - 0.5f) * 0.1f;
+                        float seam = Mathf.Min(fv, 1 - fv);
+                        l = seam < 0.04f ? 0.48f : plank + (fv > 0.85f ? 0.05f : 0);
+                        float nail = Vector2.Distance(new Vector2(u, fv), new Vector2(0.1f + 0.8f * (row % 2), 0.5f));
+                        if (nail < 0.025f) l = 0.45f;
+                        float joint = Mathf.Abs(u - (0.3f + H(row, vo) * 0.5f));
+                        if (joint < 0.012f) l = 0.5f;
+                        break;
+                    }
+                    case "shingle":
+                    {
+                        int row = Mathf.FloorToInt(v * 4);
+                        float su = u * 4 + (row % 2 == 0 ? 0 : 0.5f);
+                        float fu = su - Mathf.Floor(su), fv = v * 4 - row;
+                        float curve = 0.25f * (1 - Mathf.Pow(2 * fu - 1, 2));
+                        float edge = fv - curve;
+                        l = 0.75f + (H(Mathf.Floor(su) + vo, row) - 0.5f) * 0.18f + (n - 0.5f) * 0.15f + fv * 0.12f;
+                        if (edge < 0.08f && edge > -0.05f) l = 0.45f;
+                        break;
+                    }
+                    case "stone":
+                    {
+                        // cobbles: a jittered grid of rounded stones
+                        float best = 9, second = 9; float id = 0;
+                        for (int gx = -1; gx <= 2; gx++)
+                            for (int gy = -1; gy <= 2; gy++)
+                            {
+                                Vector2 p = new Vector2((gx + 0.2f + 0.6f * H(gx + vo, gy)) / 2f, (gy + 0.2f + 0.6f * H(gy + vo, gx + 5)) / 2f);
+                                float dd = Vector2.Distance(new Vector2(u, v), p);
+                                if (dd < best) { second = best; best = dd; id = H(gx * 7 + vo, gy * 3); }
+                                else if (dd < second) second = dd;
+                            }
+                        float edgeD = second - best;
+                        l = 0.72f + (id - 0.5f) * 0.2f + (n - 0.5f) * 0.2f - best * 0.25f;
+                        if (edgeD < 0.035f) l = 0.42f;
+                        break;
+                    }
+                    default: // crystal
+                    {
+                        float f = Mathf.Abs(Mathf.Sin((u + v * 0.6f + vo) * 7f)) * 0.15f + Mathf.Abs(Mathf.Sin((u * 0.7f - v + vo) * 5f)) * 0.12f;
+                        l = 0.55f + f + (n - 0.5f) * 0.1f;
+                        if (H(Mathf.Floor(u * 16) + vo, Mathf.Floor(v * 16)) > 0.985f) l = 1f;
+                        break;
+                    }
+                }
+                l = Mathf.Clamp01(l);
+                return new Color(l, l, l, 1);
+            });
+            t.wrapMode = TextureWrapMode.Repeat;
+            return Make(t, 64);
+        });
+
+        // Surface decoration on top of ledges: grass (warm), frost (cold), moss, snow, crystals.
+        public static Sprite EdgeSprite(string kind) => Cached("edge_" + kind, () =>
+        {
+            var rnd = new System.Random(kind.GetHashCode());
+            var px = new Color[64 * 32];
+            for (int i = 0; i < px.Length; i++) px[i] = Color.clear;
+            void Put(int x, int y, Color c) { x = (x + 64) % 64; if (y < 0 || y >= 32) return; var o = px[y * 64 + x]; px[y * 64 + x] = Color.Lerp(o, c, c.a); px[y * 64 + x].a = Mathf.Max(o.a, c.a); }
+            if (kind == "grass" || kind == "moss")
+            {
+                int blades = kind == "grass" ? 46 : 70;
+                for (int b = 0; b < blades; b++)
+                {
+                    int x0 = rnd.Next(64); int hgt = kind == "grass" ? 6 + rnd.Next(16) : 3 + rnd.Next(5);
+                    float lean = (float)(rnd.NextDouble() - 0.5) * 0.9f; float shade = 0.7f + (float)rnd.NextDouble() * 0.3f;
+                    for (int y = 0; y < hgt; y++)
+                    {
+                        float k = y / (float)hgt; int x = x0 + Mathf.RoundToInt(lean * y * k * 1.5f);
+                        Color c = new Color(shade * (0.75f + 0.25f * k), shade * (0.75f + 0.25f * k), shade * (0.75f + 0.25f * k), 1);
+                        Put(x, y, c); if (k < 0.5f) Put(x + 1, y, c);
+                    }
+                }
+                for (int x = 0; x < 64; x++) for (int y = 0; y < 3; y++) Put(x, y, new Color(0.7f, 0.7f, 0.7f, 1));
+            }
+            else if (kind == "frost" || kind == "snow")
+            {
+                for (int x = 0; x < 64; x++)
+                {
+                    int top = kind == "snow" ? 6 + Mathf.RoundToInt(Mathf.PerlinNoise(x * 0.12f, 3) * 6) : 2 + Mathf.RoundToInt(Mathf.PerlinNoise(x * 0.3f, 1) * 3);
+                    for (int y = 0; y < top; y++) { float k = y / (float)top; Put(x, y, new Color(0.85f + 0.15f * k, 0.9f + 0.1f * k, 1, 1)); }
+                }
+                for (int s = 0; s < (kind == "frost" ? 22 : 6); s++)
+                {
+                    int x0 = rnd.Next(64), hgt = 4 + rnd.Next(9);
+                    for (int y = 0; y < hgt; y++) Put(x0, y + 2, new Color(1, 1, 1, 1 - y / (float)hgt));
+                    Put(x0 - 1, 3, new Color(1, 1, 1, 0.6f)); Put(x0 + 1, 3, new Color(1, 1, 1, 0.6f));
+                }
+            }
+            else // crystal
+            {
+                for (int s = 0; s < 9; s++)
+                {
+                    int x0 = rnd.Next(64), hgt = 6 + rnd.Next(20), wdt = 2 + rnd.Next(3);
+                    for (int y = 0; y < hgt; y++)
+                    {
+                        int w = Mathf.Max(1, Mathf.RoundToInt(wdt * (1 - y / (float)hgt)));
+                        for (int x = -w; x <= w; x++) Put(x0 + x, y, new Color(0.8f + 0.2f * (x > 0 ? 1 : 0), 0.85f, 1, 0.9f));
+                    }
+                }
+            }
+            var t = new Texture2D(64, 32, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+            t.SetPixels(px); t.Apply();
+            return Sprite.Create(t, new Rect(0, 0, 64, 32), new Vector2(0.5f, 0f), 64, 0, SpriteMeshType.FullRect);
+        });
+
+        // Soft cumulus cloud.
+        public static Sprite Cloud(int variant) => Cached("cloud" + variant, () =>
+        {
+            float vo = variant * 7.3f;
+            var t = Tex(128, 64, (u, v) =>
+            {
+                float dx = (u - 0.5f) * 2, dy = (v - 0.35f) * 2.6f;
+                float shape = 1 - (dx * dx + dy * dy * 1.6f);
+                float puffs = Fbm(u * 4 + vo, v * 4 + vo, 4);
+                float a = Mathf.Clamp01((shape + puffs * 0.9f - 0.75f) * 2.2f);
+                float lit = Mathf.Lerp(0.7f, 1f, Mathf.Clamp01(v * 1.4f));
+                return new Color(lit, lit, lit, a);
+            });
+            return Make(t, 64);
+        });
+
+        // A light shaft: bright at the source, fading along its length and at its sides.
+        public static Sprite Ray => Cached("ray", () =>
+        {
+            var t = Tex(32, 128, (u, v) =>
+            {
+                float side = 1 - Mathf.Abs(u - 0.5f) * 2;
+                float a = Mathf.Pow(Mathf.Clamp01(side), 1.6f) * Mathf.Pow(v, 1.4f);
+                return new Color(1, 1, 1, a);
+            });
+            return Sprite.Create(t, new Rect(0, 0, 32, 128), new Vector2(0.5f, 1f), 128, 0, SpriteMeshType.FullRect);
+        });
+
+        // Vertical shading overlay: dark at the bottom, clear at the top.
+        public static Sprite Shade => Cached("shade", () => Make(Tex(4, 64, (u, v) => new Color(0, 0, 0, Mathf.Pow(1 - v, 1.5f))), 64));
     }
 
     // Colour script. Warm gold world above, cold blue world below. They only mix at the end.

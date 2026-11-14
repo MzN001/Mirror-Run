@@ -7,8 +7,8 @@ namespace MirrorRun
     {
         public Body b;
         public bool eli;
-        Transform vis, legL, legR, tail, hand;
-        SpriteRenderer glow, eyeL, eyeR;
+        Transform vis, legL, legR, tail, tail2, hand, pony;
+        SpriteRenderer glow, eyeL, eyeR, pupilL, pupilR, shineL, shineR, mouth, shadow;
         Vector2 squash = Vector2.one;
         float phase, flash, blinkT, flinchT;
         public Color accent;
@@ -42,16 +42,26 @@ namespace MirrorRun
             vis.localPosition = new Vector3(0, -Body.HH, 0);
 
             glow = Art.Quad("glow", vis, Art.Glow, Art.A(accent, eli ? 0.35f : 0.25f), new Vector2(0, 0.5f), new Vector2(2f, 2f), 19, true);
+            // contact shadow on the ground
+            shadow = Art.Quad("shadow", transform, Art.Glow, new Color(0, 0, 0, 0.45f), new Vector2(0, -Body.HH + 0.03f), new Vector2(0.95f, 0.22f), 18);
 
             legL = Leg(boots, -0.1f); legR = Leg(boots, 0.1f);
             Art.Quad("outBody", vis, Art.Round, outline, new Vector2(0, 0.38f), new Vector2(0.62f, 0.58f), 20);
             Art.Quad("outHead", vis, Art.Circle, outline, new Vector2(0, 0.74f), new Vector2(0.56f, 0.56f), 20);
             Art.Quad("coat", vis, Art.Round, coat, new Vector2(0, 0.38f), new Vector2(0.52f, 0.48f), 22);
-            Art.Quad("buttons", vis, Art.Px, Art.A(Color.white, 0.5f), new Vector2(0.06f, 0.32f), new Vector2(0.05f, 0.05f), 23);
+            // form shading: darker toward the hem, a soft highlight up top, seams and pockets
+            Art.Quad("coatShade", vis, Art.Shade, Art.A(Color.white, 0.38f), new Vector2(0, 0.36f), new Vector2(0.5f, 0.42f), 23);
+            Art.Quad("coatLight", vis, Art.Glow, Art.A(Color.Lerp(coat, Color.white, 0.6f), 0.35f), new Vector2(-0.08f, 0.5f), new Vector2(0.4f, 0.32f), 23, true);
+            Art.Quad("placket", vis, Art.Px, Art.A(Color.Lerp(coat, Color.black, 0.35f), 0.8f), new Vector2(0.04f, 0.33f), new Vector2(0.025f, 0.36f), 23);
+            Art.Quad("button", vis, Art.Circle, Art.A(Color.white, 0.75f), new Vector2(0.08f, 0.4f), new Vector2(0.05f, 0.05f), 24);
+            Art.Quad("button", vis, Art.Circle, Art.A(Color.white, 0.75f), new Vector2(0.08f, 0.28f), new Vector2(0.05f, 0.05f), 24);
+            Art.Quad("pocket", vis, Art.Round, Art.A(Color.Lerp(coat, Color.black, 0.3f), 0.9f), new Vector2(-0.12f, 0.26f), new Vector2(0.14f, 0.09f), 23);
+            Art.Quad("hem", vis, Art.Px, Art.A(Color.Lerp(coat, Color.black, 0.35f), 0.7f), new Vector2(0, 0.16f), new Vector2(0.48f, 0.035f), 23);
 
             if (!eli)
             {
-                Art.Quad("pony", vis, Art.Circle, hair, new Vector2(-0.27f, 0.76f), new Vector2(0.24f, 0.24f), 21);
+                pony = Art.Quad("pony", vis, Art.Circle, hair, new Vector2(-0.27f, 0.76f), new Vector2(0.24f, 0.24f), 21).transform;
+                Art.Quad("tie", vis, Art.Circle, Pal.MinaScarf, new Vector2(-0.2f, 0.78f), new Vector2(0.08f, 0.08f), 22);
                 Art.Quad("hairBack", vis, Art.Circle, hair, new Vector2(-0.02f, 0.77f), new Vector2(0.48f, 0.48f), 22);
             }
             Art.Quad("head", vis, Art.Circle, skin, new Vector2(0.03f, 0.72f), new Vector2(0.44f, 0.44f), 23);
@@ -62,13 +72,28 @@ namespace MirrorRun
                 Art.Quad("beanie", vis, Art.Round, coat, new Vector2(0.0f, 0.9f), new Vector2(0.48f, 0.2f), 24);
                 Art.Quad("pom", vis, Art.Circle, scarf, new Vector2(-0.04f, 1.02f), new Vector2(0.13f, 0.13f), 24);
             }
-            eyeL = Art.Quad("eye", vis, Art.Px, new Color(0.1f, 0.06f, 0.08f), new Vector2(0.0f, 0.72f), new Vector2(0.055f, 0.1f), 25);
-            eyeR = Art.Quad("eye", vis, Art.Px, new Color(0.1f, 0.06f, 0.08f), new Vector2(0.15f, 0.72f), new Vector2(0.055f, 0.1f), 25);
-            Art.Quad("blush", vis, Art.Circle, new Color(1f, 0.45f, 0.45f, 0.35f), new Vector2(0.17f, 0.63f), new Vector2(0.09f, 0.06f), 25);
+            // eyes: white, a dark pupil and a catch-light, so they read at any zoom
+            eyeL = Art.Quad("eye", vis, Art.Circle, new Color(1f, 0.98f, 0.96f), new Vector2(0.0f, 0.72f), new Vector2(0.1f, 0.12f), 25);
+            eyeR = Art.Quad("eye", vis, Art.Circle, new Color(1f, 0.98f, 0.96f), new Vector2(0.15f, 0.72f), new Vector2(0.1f, 0.12f), 25);
+            Color iris = eli ? new Color(0.12f, 0.22f, 0.38f) : new Color(0.22f, 0.12f, 0.08f);
+            pupilL = Art.Quad("pupil", vis, Art.Circle, iris, new Vector2(0.01f, 0.71f), new Vector2(0.065f, 0.08f), 26);
+            pupilR = Art.Quad("pupil", vis, Art.Circle, iris, new Vector2(0.16f, 0.71f), new Vector2(0.065f, 0.08f), 26);
+            shineL = Art.Quad("shine", vis, Art.Circle, Color.white, new Vector2(0.025f, 0.735f), new Vector2(0.025f, 0.025f), 27);
+            shineR = Art.Quad("shine", vis, Art.Circle, Color.white, new Vector2(0.175f, 0.735f), new Vector2(0.025f, 0.025f), 27);
+            Art.Quad("brow", vis, Art.Px, Art.A(hair, 0.8f), new Vector2(0.0f, 0.81f), new Vector2(0.08f, 0.02f), 25);
+            Art.Quad("brow", vis, Art.Px, Art.A(hair, 0.8f), new Vector2(0.15f, 0.81f), new Vector2(0.08f, 0.02f), 25);
+            mouth = Art.Quad("mouth", vis, Art.Round, new Color(0.45f, 0.15f, 0.15f), new Vector2(0.08f, 0.615f), new Vector2(0.06f, 0.022f), 25);
+            Art.Quad("blush", vis, Art.Circle, new Color(1f, 0.45f, 0.45f, 0.4f), new Vector2(0.2f, 0.65f), new Vector2(0.08f, 0.05f), 25);
+            Art.Quad("blush", vis, Art.Circle, new Color(1f, 0.45f, 0.45f, 0.3f), new Vector2(-0.07f, 0.65f), new Vector2(0.07f, 0.045f), 25);
+            Art.Quad("headShade", vis, Art.Shade, Art.A(Color.white, 0.18f), new Vector2(0.03f, 0.62f), new Vector2(0.42f, 0.22f), 24);
 
             Art.Quad("scarf", vis, Art.Px, scarf, new Vector2(0.02f, 0.55f), new Vector2(0.5f, 0.1f), 26);
             tail = new GameObject("tail").transform; tail.SetParent(vis, false); tail.localPosition = new Vector3(-0.2f, 0.55f, 0);
-            Art.Quad("tailPart", tail, Art.Px, scarf, new Vector2(-0.15f, 0), new Vector2(0.32f, 0.09f), 21);
+            Art.Quad("tailPart", tail, Art.Px, scarf, new Vector2(-0.12f, 0), new Vector2(0.26f, 0.09f), 21);
+            tail2 = new GameObject("tail2").transform; tail2.SetParent(tail, false); tail2.localPosition = new Vector3(-0.24f, 0, 0);
+            Art.Quad("tailEnd", tail2, Art.Px, scarf, new Vector2(-0.1f, 0), new Vector2(0.22f, 0.08f), 21);
+            Art.Quad("fringe", tail2, Art.Px, Color.Lerp(scarf, Color.white, 0.3f), new Vector2(-0.22f, 0), new Vector2(0.04f, 0.1f), 21);
+            Art.Quad("stripe", vis, Art.Px, Art.A(Color.Lerp(scarf, Color.black, 0.25f), 0.8f), new Vector2(0.02f, 0.55f), new Vector2(0.5f, 0.025f), 27);
             hand = Art.Quad("hand", vis, Art.Circle, skin, new Vector2(0.27f, 0.36f), new Vector2(0.14f, 0.14f), 27).transform;
             blinkT = Random.Range(1f, 4f);
         }
@@ -152,14 +177,31 @@ namespace MirrorRun
             Vector2 lookT = new Vector2((ahead ? 0.025f : -0.03f) * near, -0.04f * near);
             if (flinchT > 0) lookT = new Vector2(ahead ? 0.03f : -0.03f, -0.05f);
             look = Vector2.Lerp(look, lookT, dt * 8f);
-            eyeL.transform.localPosition = new Vector3(0.0f + look.x, 0.72f + look.y, 0);
-            eyeR.transform.localPosition = new Vector3(0.15f + look.x, 0.72f + look.y, 0);
+            eyeL.transform.localPosition = new Vector3(0.0f + look.x * 0.4f, 0.72f + look.y * 0.4f, 0);
+            eyeR.transform.localPosition = new Vector3(0.15f + look.x * 0.4f, 0.72f + look.y * 0.4f, 0);
+            Vector2 pl = new Vector2(0.01f, 0.71f) + look * 1.2f, pr = new Vector2(0.16f, 0.71f) + look * 1.2f;
+            pupilL.transform.localPosition = pl; pupilR.transform.localPosition = pr;
+            shineL.transform.localPosition = pl + new Vector2(0.015f, 0.025f); shineR.transform.localPosition = pr + new Vector2(0.015f, 0.025f);
             if (flinchT > 0) vis.localPosition += new Vector3(Mathf.Sin(Time.time * 60f) * 0.02f * flinchT, 0, 0);
 
             blinkT -= dt;
-            float eyeH = flinchT > 0 ? 0.14f : 0.1f, eyeW = flinchT > 0 ? 0.075f : 0.055f;
-            if (blinkT < 0 && flinchT <= 0) { eyeH = 0.015f; if (blinkT < -0.12f) blinkT = Random.Range(2f, 5f); }
+            float eyeH = flinchT > 0 ? 0.15f : 0.12f, eyeW = flinchT > 0 ? 0.12f : 0.1f;
+            bool shut = false;
+            if (blinkT < 0 && flinchT <= 0) { eyeH = 0.018f; shut = true; if (blinkT < -0.12f) blinkT = Random.Range(2f, 5f); }
             Art.Size(eyeL, new Vector2(eyeW, eyeH)); Art.Size(eyeR, new Vector2(eyeW, eyeH));
+            Vector2 ps = shut ? new Vector2(0.065f, 0.012f) : flinchT > 0 ? new Vector2(0.05f, 0.06f) : new Vector2(0.065f, 0.08f);
+            Art.Size(pupilL, ps); Art.Size(pupilR, ps);
+            shineL.enabled = shineR.enabled = !shut;
+
+            // mouth: a smile when they're close, an "o" when startled
+            Vector2 ms = flinchT > 0 ? new Vector2(0.05f, 0.055f) : Vector2.Lerp(new Vector2(0.06f, 0.022f), new Vector2(0.1f, 0.035f), near);
+            Art.Size(mouth, ms);
+
+            // scarf follows through, ponytail bounces, shadow stays on the ground
+            tail2.localRotation = Quaternion.Euler(0, 0, -Mathf.Clamp(speed * 3f, 0, 30) + Mathf.Sin(Time.time * 13f + 1f) * (4 + speed * 1.5f));
+            if (pony) pony.localPosition = new Vector3(-0.27f, 0.76f + Mathf.Abs(Mathf.Sin(phase)) * 0.04f - (b.v.y > 1 ? 0.04f : 0), 0);
+            shadow.color = new Color(0, 0, 0, b.grounded ? 0.45f : 0.12f);
+            Art.Size(shadow, new Vector2(b.grounded ? 0.95f : 0.6f, b.grounded ? 0.22f : 0.14f));
 
             flash = Mathf.MoveTowards(flash, 0, dt * 2.5f);
             glow.color = Art.A(Color.Lerp(accent, Color.white, flash), (eli ? 0.35f : 0.25f) + flash * 0.6f);
