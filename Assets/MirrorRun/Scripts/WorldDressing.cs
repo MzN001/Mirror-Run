@@ -224,11 +224,11 @@ namespace MirrorRun
         void Wall()
         {
             int W = g.W;
-            QA("wall", Art.Gradient(wallLo, wallHi), Color.white, W / 2f, 6f, W + 16, 12, -92);
-            for (float sx = -7; sx < W + 8; sx += 1.5f) QA("stripe", Art.Px, Ink(eli ? 0.08f : 0.05f), sx, 6, 0.55f, 12, -91);
-            QA("rail", Art.Px, Ink(0.22f), W / 2f, 3.3f, W + 16, 0.12f, -88);
-            QA("base", Art.Px, Ink(0.4f), W / 2f, 1.2f, W + 16, 0.4f, -88);
-            QA("ceiling", Art.Px, Ink(0.3f), W / 2f, 10.4f, W + 16, 1.7f, -87);
+            QA("wall", Art.Gradient(wallLo, wallHi), Color.white, W / 2f, 14f, W + 70, 30, -92);
+            for (float sx = -34; sx < W + 35; sx += 1.5f) QA("stripe", Art.Px, Ink(eli ? 0.08f : 0.05f), sx, 14, 0.55f, 30, -91);
+            QA("rail", Art.Px, Ink(0.22f), W / 2f, 3.3f, W + 70, 0.12f, -88);
+            QA("base", Art.Px, Ink(0.4f), W / 2f, 1.2f, W + 70, 0.4f, -88);
+            QA("ceiling", Art.Px, Ink(0.3f), W / 2f, g.H + 1.4f, W + 70, 1.7f, -87);
         }
 
         void Window(float x, float y, float w, float h)
@@ -485,7 +485,7 @@ namespace MirrorRun
             // Between the worlds: pieces of the house drift in the dark.
             Color voidLo = eli ? new Color(0.02f, 0.02f, 0.06f) : new Color(0.25f, 0.12f, 0.16f);
             Color voidHi = eli ? new Color(0.05f, 0.06f, 0.14f) : new Color(0.45f, 0.24f, 0.26f);
-            QA("void", Art.Gradient(voidHi, voidLo), Color.white, g.W / 2f, 6f, g.W + 16, 12, -99);
+            QA("void", Art.Gradient(voidHi, voidLo), Color.white, g.W / 2f, 14f, g.W + 70, 30, -99);
             var w =Holder("fWindow", 5f, 6.3f, -8f);
             QL(w, "f", Art.Px, Ink(0.45f), 0, 0, 1.8f, 2.0f); QL(w, "s", Art.Px, Art.A(light, 0.25f), 0, 0, 1.5f, 1.7f);
             QL(w, "b", Art.Px, Ink(0.45f), 0, 0, 0.08f, 1.7f); QL(w, "b", Art.Px, Ink(0.45f), 0, 0, 1.5f, 0.08f);

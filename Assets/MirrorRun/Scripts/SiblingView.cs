@@ -18,6 +18,9 @@ namespace MirrorRun
         public float near;                 // 0 = far apart, 1 = right on top of each other
         Vector2 handLocal = new Vector2(0.27f, 0.36f);
         Vector2 look;
+        // Celeste-style read: the scarf dims while the dash is spent
+        readonly System.Collections.Generic.List<SpriteRenderer> scarfParts = new System.Collections.Generic.List<SpriteRenderer>();
+        Color scarfC; float dashGlow = 1;
 
         public static SiblingView Create(Transform worldRoot, Body b, bool eli)
         {
@@ -87,11 +90,12 @@ namespace MirrorRun
             Art.Quad("blush", vis, Art.Circle, new Color(1f, 0.45f, 0.45f, 0.3f), new Vector2(-0.07f, 0.65f), new Vector2(0.07f, 0.045f), 25);
             Art.Quad("headShade", vis, Art.Shade, Art.A(Color.white, 0.18f), new Vector2(0.03f, 0.62f), new Vector2(0.42f, 0.22f), 24);
 
-            Art.Quad("scarf", vis, Art.Px, scarf, new Vector2(0.02f, 0.55f), new Vector2(0.5f, 0.1f), 26);
+            scarfC = scarf;
+            scarfParts.Add(Art.Quad("scarf", vis, Art.Px, scarf, new Vector2(0.02f, 0.55f), new Vector2(0.5f, 0.1f), 26));
             tail = new GameObject("tail").transform; tail.SetParent(vis, false); tail.localPosition = new Vector3(-0.2f, 0.55f, 0);
-            Art.Quad("tailPart", tail, Art.Px, scarf, new Vector2(-0.12f, 0), new Vector2(0.26f, 0.09f), 21);
+            scarfParts.Add(Art.Quad("tailPart", tail, Art.Px, scarf, new Vector2(-0.12f, 0), new Vector2(0.26f, 0.09f), 21));
             tail2 = new GameObject("tail2").transform; tail2.SetParent(tail, false); tail2.localPosition = new Vector3(-0.24f, 0, 0);
-            Art.Quad("tailEnd", tail2, Art.Px, scarf, new Vector2(-0.1f, 0), new Vector2(0.22f, 0.08f), 21);
+            scarfParts.Add(Art.Quad("tailEnd", tail2, Art.Px, scarf, new Vector2(-0.1f, 0), new Vector2(0.22f, 0.08f), 21));
             Art.Quad("fringe", tail2, Art.Px, Color.Lerp(scarf, Color.white, 0.3f), new Vector2(-0.22f, 0), new Vector2(0.04f, 0.1f), 21);
             Art.Quad("stripe", vis, Art.Px, Art.A(Color.Lerp(scarf, Color.black, 0.25f), 0.8f), new Vector2(0.02f, 0.55f), new Vector2(0.5f, 0.025f), 27);
             hand = Art.Quad("hand", vis, Art.Circle, skin, new Vector2(0.27f, 0.36f), new Vector2(0.14f, 0.14f), 27).transform;
@@ -200,6 +204,9 @@ namespace MirrorRun
             // scarf follows through, ponytail bounces, shadow stays on the ground
             tail2.localRotation = Quaternion.Euler(0, 0, -Mathf.Clamp(speed * 3f, 0, 30) + Mathf.Sin(Time.time * 13f + 1f) * (4 + speed * 1.5f));
             if (pony) pony.localPosition = new Vector3(-0.27f, 0.76f + Mathf.Abs(Mathf.Sin(phase)) * 0.04f - (b.v.y > 1 ? 0.04f : 0), 0);
+            dashGlow = Mathf.MoveTowards(dashGlow, b.dashReady ? 1 : 0, dt * (b.dashReady ? 8f : 20f));
+            Color sc = Color.Lerp(Color.Lerp(scarfC, new Color(0.45f, 0.45f, 0.5f), 0.7f), scarfC, dashGlow);
+            foreach (var s in scarfParts) s.color = sc;
             shadow.color = new Color(0, 0, 0, b.grounded ? 0.45f : 0.12f);
             Art.Size(shadow, new Vector2(b.grounded ? 0.95f : 0.6f, b.grounded ? 0.22f : 0.14f));
 
