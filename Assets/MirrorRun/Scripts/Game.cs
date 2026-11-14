@@ -23,7 +23,9 @@ namespace MirrorRun
         float surveyT; // establishing shot: show the whole level for a moment before following
         // The near-touch moment at the seam
         bool touching; float touchCool; SpriteRenderer touchGlow;
-        float dustM, dustE;
+        float dustM, dustE, afterT;
+        // the storm chase: two walls of storm closing in from the outer edges
+        SpriteRenderer stormTop, stormBot, stormEdgeTop, stormEdgeBot;
         AudioLowPassFilter musicLP;
         PostFX post;
         int li; LevelDef L; Sim sim; Transform root;
@@ -42,7 +44,9 @@ namespace MirrorRun
         float shake, flash; Color flashCol = Color.white;
         float fade = 1f, split = 0f, titleA, bannerT = 99, hintA;
         string bannerText = "";
-        float acc; bool jumpLatch;
+        float acc; bool jumpLatch, dashLatch;
+        int LW => L != null ? L.Width : 32;
+        int LH => L != null ? L.Height : 9;
         float stormT = 3f;
 
         string[] interLines; float interT; int interIdx;
@@ -225,7 +229,7 @@ namespace MirrorRun
         void FitCamera()
         {
             float aspect = Mathf.Max(0.5f, (float)Screen.width / Mathf.Max(1, Screen.height));
-            baseSize = Mathf.Max(9.7f, (LevelDef.W / 2f + 0.6f) / aspect);
+            baseSize = Mathf.Clamp(Mathf.Max((LW / 2f + 0.6f) / aspect, LH + 0.6f), 9.7f, 12.6f);
         }
 
         // ------------------------------------------------------------------ levels
@@ -244,9 +248,18 @@ namespace MirrorRun
             eliV = SiblingView.Create(botV.transform, sim.eli, true);
             thread.Bind(minaV, eliV);
             minaV.partner = eliV; eliV.partner = minaV;
+            stormTop = stormBot = stormEdgeTop = stormEdgeBot = null;
+            if (sim.Chasing)
+            {
+                Color wall = new Color(0.05f, 0.03f, 0.1f, 0.96f);
+                stormTop = Art.Quad("stormWall", topV.transform, Art.Px, wall, Vector2.zero, new Vector2(80, 40), 45);
+                stormBot = Art.Quad("stormWall", botV.transform, Art.Px, wall, Vector2.zero, new Vector2(80, 40), 45);
+                stormEdgeTop = Art.Quad("stormEdge", topV.transform, Art.Glow, new Color(0.75f, 0.6f, 1f, 0.9f), Vector2.zero, new Vector2(3.5f, 40), 46, true);
+                stormEdgeBot = Art.Quad("stormEdge", botV.transform, Art.Glow, new Color(0.6f, 0.8f, 1f, 0.9f), Vector2.zero, new Vector2(3.5f, 40), 46, true);
+            }
             thread.alphaMul = 1; thread.whiten = 0; thread.extraWidth = 0; thread.touch = 0;
             touching = false;
-            acc = 0; jumpLatch = false;
+            acc = 0; jumpLatch = false; dashLatch = false;
             rainTarget = L.storm ? 0.45f : 0f;
 
             int th = Synth.ThemeForLevel(i);
@@ -270,7 +283,7 @@ namespace MirrorRun
             if (minaPos != default) sim.mina.p = minaPos;
             if (eliPos != default) sim.eli.p = eliPos;
             sim.mina.grounded = sim.eli.grounded = true;
-            if (lanternsLit) { sim.top.ghostsLit = sim.bot.ghostsLit = true; for (int x = 0; x < 32; x++) for (int r = 0; r < 9; r++) { if (sim.top.t[x, r] == 'o') sim.top.used[x, r] = true; if (sim.bot.t[x, r] == 'o') sim.bot.used[x, r] = true; } }
+            if (lanternsLit) { sim.top.ghostsLit = sim.bot.ghostsLit = true; for (int x = 0; x < sim.top.W; x++) for (int r = 0; r < sim.top.H; r++) { if (sim.top.t[x, r] == 'o') sim.top.used[x, r] = true; if (sim.bot.t[x, r] == 'o') sim.bot.used[x, r] = true; } }
             sim.mirror = !synced;
             thread.closeness = 1 - Mathf.Clamp01(Mathf.Abs(minaX - eliX) / 24f);
             thread.synced = synced;
@@ -325,7 +338,7 @@ namespace MirrorRun
         {
             bannerText = (li + 1) + "  ·  " + L.name;
             bannerT = 0; hintA = 1;
-            surveyT = 2.6f;
+            surveyT = L.Width <= 48 && !L.final ? 2.4f : 0f;
         }
 
         // ------------------------------------------------------------------ sequences
@@ -337,7 +350,7 @@ namespace MirrorRun
             endA1 = endA2 = endA3 = resultsA = 0; interIdx = 0;
             LoadLevel(0);
             Vector2 ms = sim.mina.p, es = sim.eli.p;
-            sim.mina.p.x = 15.72f; sim.eli.p.x = 16.28f; sim.mina.face = 1; sim.eli.face = -1;
+            sim.mina.p.x = LW / 2f - 0.28f; sim.eli.p.x = LW / 2f + 0.28f; sim.mina.face = 1; sim.eli.face = -1;
             fade = 0; split = 0; titleA = 0;
             if (!fromPrologue)
             {
@@ -352,8 +365,8 @@ namespace MirrorRun
             {
                 float k = 1 - Mathf.Pow(1 - Mathf.Clamp01(t / 1f), 3);
                 split = k;
-                sim.mina.p.x = Mathf.Lerp(15.72f, ms.x, k);
-                sim.eli.p.x = Mathf.Lerp(16.28f, es.x, k);
+                sim.mina.p.x = Mathf.Lerp(LW / 2f - 0.28f, ms.x, k);
+                sim.eli.p.x = Mathf.Lerp(LW / 2f + 0.28f, es.x, k);
                 yield return null;
             }
             split = 1;
@@ -468,8 +481,8 @@ namespace MirrorRun
             for (float t = 0; t < 2.4f; t += Time.deltaTime)
             {
                 float k = Mathf.SmoothStep(0, 1, t / 2.4f);
-                sim.mina.p = new Vector2(Mathf.Lerp(m0.x, 15.75f, k), Mathf.Lerp(m0.y, 0.62f, k));
-                sim.eli.p = new Vector2(Mathf.Lerp(e0.x, 16.25f, k), Mathf.Lerp(e0.y, 0.62f, k));
+                sim.mina.p = new Vector2(Mathf.Lerp(m0.x, LW / 2f - 0.25f, k), Mathf.Lerp(m0.y, 0.62f, k));
+                sim.eli.p = new Vector2(Mathf.Lerp(e0.x, LW / 2f + 0.25f, k), Mathf.Lerp(e0.y, 0.62f, k));
                 thread.whiten = k; thread.extraWidth = k * 0.06f;
                 yield return null;
             }
@@ -522,6 +535,7 @@ namespace MirrorRun
         // ------------------------------------------------------------------ input
         static bool Left() => Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A) || Input.GetAxisRaw("Horizontal") < -0.4f;
         static bool Right() => Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) || Input.GetAxisRaw("Horizontal") > 0.4f;
+        static bool DashDown() => Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift) || Input.GetKeyDown(KeyCode.X) || Input.GetKeyDown(KeyCode.K) || Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.JoystickButton2);
         static bool JumpDown() => Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.Z) || Input.GetKeyDown(KeyCode.JoystickButton0);
         static bool JumpHeld() => Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.Z) || Input.GetKey(KeyCode.JoystickButton0);
         static bool AnyPress() => Input.anyKeyDown;
@@ -556,6 +570,7 @@ namespace MirrorRun
                     titleA = Mathf.MoveTowards(titleA, 0, dt * 2f);
                     if (timing) runTime += dt;
                     if (JumpDown()) jumpLatch = true;
+                    if (DashDown()) dashLatch = true;
                     if (Input.GetKeyDown(KeyCode.R)) { LoadLevel(li); break; }
                     if (Input.GetKeyDown(KeyCode.F2) && !L.final) { StartCoroutine(WinSeq()); break; } // demo safety: skip level
                     float x = (Right() ? 1 : 0) - (Left() ? 1 : 0);
@@ -564,7 +579,8 @@ namespace MirrorRun
                     const float step = 1f / 120f;
                     while (acc >= step && st == St.Play)
                     {
-                        sim.Step(step, x, jumpLatch, JumpHeld());
+                        sim.Step(step, x, jumpLatch, JumpHeld(), dashLatch);
+                        dashLatch = false;
                         jumpLatch = false;
                         acc -= step;
                         HandleEvents();
@@ -633,6 +649,34 @@ namespace MirrorRun
                         shardsGot.Add(li);
                         fx.Burst(wp, Color.white, 16, 3f, 0.1f);
                         thread.SendPulse(e.eli, Color.white);
+                        break;
+                    case Ev.Dash:
+                        // Celeste-style: a tiny freeze, a kick of shake, a burst, then afterimages
+                        Sfx(Synth.Crumble, 0.35f, e.eli ? 1.9f : 2.3f);
+                        Sfx(Synth.Pulse, 0.3f, e.eli ? 1.5f : 1.8f);
+                        if (!e.eli) { StartCoroutine(HitStop(0.035f, 0.05f)); shake = Mathf.Max(shake, 0.22f); }
+                        v.Squash(1.45f, 0.7f);
+                        fx.Burst(wp, e.eli ? Pal.EliAccent : Pal.MinaAccent, 14, 5f, 0.1f);
+                        fx.Ring(wp, e.eli ? Pal.EliAccent : Pal.MinaAccent);
+                        break;
+                    case Ev.WallJump:
+                        Sfx(e.eli ? Synth.JumpE : Synth.JumpM, 0.5f, 1.15f);
+                        v.Squash(0.7f, 1.35f);
+                        fx.Dust(wp, e.eli, 6);
+                        break;
+                    case Ev.Spring:
+                        Sfx(e.eli ? Synth.JumpE : Synth.JumpM, 0.8f, 0.6f);
+                        Sfx(Synth.Lantern, 0.35f, 1.6f);
+                        v.Squash(0.55f, 1.6f);
+                        fx.Burst(wp, Color.Lerp(e.eli ? Pal.EliAccent : Pal.MinaAccent, Color.white, 0.4f), 22, 6f, 0.12f);
+                        fx.Ring(wp, Color.white);
+                        shake = Mathf.Max(shake, 0.18f);
+                        break;
+                    case Ev.Refill:
+                        Sfx(Synth.Shard, 0.6f, 1.5f);
+                        fx.Burst(wp, Color.white, 16, 4f, 0.1f);
+                        fx.Ring(wp, e.eli ? Pal.EliAccent : Pal.MinaAccent);
+                        v.Flash();
                         break;
                     case Ev.CrumbleStart:
                         Sfx(Synth.Crumble, 0.15f, Random.Range(1.2f, 1.5f));
@@ -719,6 +763,7 @@ namespace MirrorRun
 
             TouchMoment(dt);
             RunDust(dt);
+            StormWall(dt);
 
             // Music is muffled while they are apart and opens up as they get closer.
             if (musicLP)
@@ -763,16 +808,17 @@ namespace MirrorRun
             bool follow = sim != null && (st == St.Play || st == St.Dead || st == St.Win) && surveyT <= 0;
             if (follow)
             {
-                float half = LevelDef.W / 2f;
+                float half = LW / 2f;
                 Vector2 m = new Vector2(sim.mina.p.x - half + Mathf.Clamp(sim.mina.v.x * 0.2f, -1.2f, 1.2f), sim.mina.p.y);
                 Vector2 e = new Vector2(sim.eli.p.x - half + Mathf.Clamp(sim.eli.v.x * 0.2f, -1.2f, 1.2f), -sim.eli.p.y);
                 float minX = Mathf.Min(m.x, e.x) - 4.6f, maxX = Mathf.Max(m.x, e.x) + 4.6f;
                 float top = Mathf.Max(m.y + 2.4f, 3.4f), bot = Mathf.Min(e.y - 2.4f, -3.4f);
                 float aspect = Mathf.Max(0.5f, cam.aspect);
-                ts = Mathf.Clamp(Mathf.Max((maxX - minX) / 2f / aspect, (top - bot) / 2f), CamMinSize, baseSize);
+                // never lose a sibling: wide levels may pull the camera far out when they are apart
+                ts = Mathf.Clamp(Mathf.Max((maxX - minX) / 2f / aspect, (top - bot) / 2f), CamMinSize, 22f);
                 tp = new Vector2((minX + maxX) / 2f, (top + bot) / 2f);
                 float xLim = Mathf.Max(0, half + 0.6f - ts * aspect);
-                float yLim = Mathf.Max(0, 9.6f - ts);
+                float yLim = Mathf.Max(0, LH + 0.6f - ts);
                 tp.x = Mathf.Clamp(tp.x, -xLim, xLim);
                 tp.y = Mathf.Clamp(tp.y, -yLim, yLim);
             }
@@ -798,7 +844,7 @@ namespace MirrorRun
                     touchCool = 3f;
                     Sfx(Synth.Shard, 0.45f, 0.7f);
                     Sfx(Synth.Pulse, 0.4f, 1.2f);
-                    Vector3 sp = new Vector3((sim.mina.p.x + sim.eli.p.x) / 2f - LevelDef.W / 2f, 0);
+                    Vector3 sp = new Vector3((sim.mina.p.x + sim.eli.p.x) / 2f - LW / 2f, 0);
                     fx.Burst(sp, Color.white, 18, 2.5f, 0.1f);
                     minaV.Flash(); eliV.Flash();
                     thread.beat = 1;
@@ -808,8 +854,32 @@ namespace MirrorRun
             thread.touch = Mathf.MoveTowards(thread.touch, touching ? 1 : 0, dt * (touching ? 4f : 1.5f));
             if (sim != null)
             {
-                touchGlow.transform.position = new Vector3((sim.mina.p.x + sim.eli.p.x) / 2f - LevelDef.W / 2f, 0, 0);
+                touchGlow.transform.position = new Vector3((sim.mina.p.x + sim.eli.p.x) / 2f - LW / 2f, 0, 0);
                 touchGlow.color = new Color(1f, 0.95f, 0.9f, thread.touch * (0.55f + 0.15f * Mathf.Sin(Time.time * 6f)));
+            }
+        }
+
+        // The storm front: it eats the level from the outside in. Closer = louder, shakier.
+        void StormWall(float dt)
+        {
+            if (!stormTop || sim == null) return;
+            float flick = 0.75f + 0.25f * Mathf.PerlinNoise(Time.time * 9f, 0);
+            stormTop.transform.localPosition = new Vector3(sim.chaseTop - 40f, 20f, 0);
+            stormBot.transform.localPosition = new Vector3(sim.chaseBot + 40f, 20f, 0);
+            stormEdgeTop.transform.localPosition = new Vector3(sim.chaseTop, 20f, 0);
+            stormEdgeBot.transform.localPosition = new Vector3(sim.chaseBot, 20f, 0);
+            Art.Size(stormEdgeTop, new Vector2(3f + flick * 1.5f, 40));
+            Art.Size(stormEdgeBot, new Vector2(3f + flick * 1.5f, 40));
+            stormEdgeTop.color = new Color(0.8f, 0.6f, 1f, 0.6f + 0.4f * flick);
+            stormEdgeBot.color = new Color(0.6f, 0.8f, 1f, 0.6f + 0.4f * flick);
+            if (st != St.Play) return;
+            float near = Mathf.Min(sim.mina.p.x - sim.chaseTop, sim.chaseBot - sim.eli.p.x);
+            if (near < 4f) shake = Mathf.Max(shake, (4f - near) * 0.05f);
+            if (Random.value < dt * 6f)
+            {
+                float half = LW / 2f;
+                fx.Spark(new Vector3(sim.chaseTop - half, Random.Range(1f, 8f)), new Color(0.85f, 0.7f, 1f));
+                fx.Spark(new Vector3(sim.chaseBot - half, -Random.Range(1f, 8f)), new Color(0.7f, 0.85f, 1f));
             }
         }
 
@@ -817,7 +887,7 @@ namespace MirrorRun
         void RunDust(float dt)
         {
             if (sim == null || st != St.Play) return;
-            float half = LevelDef.W / 2f;
+            float half = LW / 2f;
             dustM -= dt; dustE -= dt;
             if (sim.mina.grounded && Mathf.Abs(sim.mina.v.x) > 5f && dustM <= 0)
             {
@@ -829,6 +899,18 @@ namespace MirrorRun
                 dustE = 0.11f;
                 fx.Dust(new Vector3(sim.eli.p.x - half, -(sim.eli.p.y - Body.HH)), true, 1);
             }
+            // dash afterimages and wall-slide sparks
+            afterT -= dt;
+            if (afterT <= 0)
+            {
+                afterT = 0.025f;
+                if (sim.mina.Dashing) fx.Afterimage(new Vector3(sim.mina.p.x - half, sim.mina.p.y), Pal.MinaAccent);
+                if (sim.eli.Dashing) fx.Afterimage(new Vector3(sim.eli.p.x - half, -sim.eli.p.y), Pal.EliAccent);
+            }
+            if (sim.mina.sliding && Random.value < dt * 25)
+                fx.Dust(new Vector3(sim.mina.p.x - half + sim.mina.wall * Body.HW, sim.mina.p.y + 0.2f), false, 1);
+            if (sim.eli.sliding && Random.value < dt * 25)
+                fx.Dust(new Vector3(sim.eli.p.x - half + sim.eli.wall * Body.HW, -(sim.eli.p.y + 0.2f)), true, 1);
         }
 
         IEnumerator DelayedThunder()
@@ -1082,7 +1164,7 @@ namespace MirrorRun
             {
                 Fill(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.6f));
                 Label(new Rect(0, H * 0.35f, W, H * 0.1f), "PAUSED", sMid, Color.white);
-                Label(new Rect(0, H * 0.48f, W, H * 0.06f), "← → / A D  move     SPACE / W  jump     R  restart level", sSmall, Color.white);
+                Label(new Rect(0, H * 0.48f, W, H * 0.06f), "← → / A D  move     SPACE / W  jump     SHIFT / X  dash     R  restart", sSmall, Color.white);
                 Label(new Rect(0, H * 0.56f, W, H * 0.06f), "ESC  resume        Q  quit", sSmall, new Color(1, 1, 1, 0.7f));
             }
         }
@@ -1145,6 +1227,22 @@ namespace MirrorRun
         {
             for (int i = 0; i < 6; i++)
                 Spawn(pos + (Vector3)Random.insideUnitCircle * 0.4f, new Vector3(Random.Range(-1.5f, 1.5f), eli ? Random.Range(0, 2f) : -Random.Range(0, 2f)), 0.8f, Random.Range(0.12f, 0.25f), Art.A(c, 1), eli ? 12 : -12, Art.Px, false, 8);
+        }
+
+        // A fading silhouette left behind while dashing.
+        public void Afterimage(Vector3 pos, Color c)
+        {
+            Spawn(pos, Vector3.zero, 0.22f, 0.95f, Art.A(c, 0.55f), 0, Art.Round, true, 17);
+        }
+
+        // An expanding ring (dash, spring, crystal).
+        public void Ring(Vector3 pos, Color c)
+        {
+            for (int i = 0; i < 18; i++)
+            {
+                float a = i / 18f * Mathf.PI * 2;
+                Spawn(pos, new Vector3(Mathf.Cos(a), Mathf.Sin(a)) * 6f, 0.28f, 0.22f, c, 0, Art.Glow, true);
+            }
         }
 
         public void Mote(Vector3 pos, bool eli)
