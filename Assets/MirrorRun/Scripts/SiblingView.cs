@@ -7,11 +7,17 @@ namespace MirrorRun
     {
         public Body b;
         public bool eli;
-        Transform vis, legL, legR, tail;
+        Transform vis, legL, legR, tail, hand;
         SpriteRenderer glow, eyeL, eyeR;
         Vector2 squash = Vector2.one;
-        float phase, flash, blinkT;
+        float phase, flash, blinkT, flinchT;
         public Color accent;
+
+        // Acting: they look for each other, and reach for each other across the seam.
+        public SiblingView partner;
+        public float near;                 // 0 = far apart, 1 = right on top of each other
+        Vector2 handLocal = new Vector2(0.27f, 0.36f);
+        Vector2 look;
 
         public static SiblingView Create(Transform worldRoot, Body b, bool eli)
         {
@@ -63,7 +69,7 @@ namespace MirrorRun
             Art.Quad("scarf", vis, Art.Px, scarf, new Vector2(0.02f, 0.55f), new Vector2(0.5f, 0.1f), 26);
             tail = new GameObject("tail").transform; tail.SetParent(vis, false); tail.localPosition = new Vector3(-0.2f, 0.55f, 0);
             Art.Quad("tailPart", tail, Art.Px, scarf, new Vector2(-0.15f, 0), new Vector2(0.32f, 0.09f), 21);
-            Art.Quad("hand", vis, Art.Circle, skin, new Vector2(0.27f, 0.36f), new Vector2(0.14f, 0.14f), 27);
+            hand = Art.Quad("hand", vis, Art.Circle, skin, new Vector2(0.27f, 0.36f), new Vector2(0.14f, 0.14f), 27).transform;
             blinkT = Random.Range(1f, 4f);
         }
 
@@ -76,9 +82,14 @@ namespace MirrorRun
 
         public void Squash(float sx, float sy) => squash = new Vector2(sx, sy);
         public void Flash() => flash = 1f;
+        // The other one just fell: startle, eyes wide.
+        public void Flinch() { flinchT = 0.8f; squash = new Vector2(0.78f, 1.25f); }
+        // Back after a fall: pop in.
+        public void Spawn() { squash = new Vector2(0.45f, 1.6f); flash = 1f; handLocal = new Vector2(0.27f, 0.36f); }
 
+        // The thread is tied to the hand, so it follows the reach.
         public Vector3 HandWorld =>
-            transform.parent.TransformPoint(new Vector3(b.p.x + b.face * 0.27f, b.p.y - Body.HH + 0.36f, 0));
+            transform.parent.TransformPoint(new Vector3(b.p.x + b.face * handLocal.x, b.p.y - Body.HH + handLocal.y, 0));
 
         public Vector3 CenterWorld => transform.parent.TransformPoint(new Vector3(b.p.x, b.p.y, 0));
 
@@ -115,10 +126,40 @@ namespace MirrorRun
             float ang = Mathf.Clamp(speed * 5f, 0, 45) + Mathf.Sin(Time.time * 11f) * (3 + speed) + (b.v.y < -1 ? 25 : 0);
             tail.localRotation = Quaternion.Euler(0, 0, -ang + 10);
 
+            // --- acting ---------------------------------------------------------
+            // Local "down" points at the seam in both worlds (Eli's world is flipped), so
+            // looking and reaching toward the seam is the same code for both of them.
+            float dx = 0; int side = b.face;
+            bool partnerHere = partner != null && partner.gameObject.activeInHierarchy;
+            if (partnerHere)
+            {
+                dx = partner.b.p.x - b.p.x;
+                if (Mathf.Abs(dx) > 0.05f) side = dx > 0 ? 1 : -1;
+                float height = Mathf.Clamp01((b.p.y - 1.5f) / 3f) * 0.7f;
+                near = (1 - Mathf.Clamp01((Mathf.Abs(dx) - 0.6f) / 4f)) * (1 - height);
+            }
+            else near = Mathf.MoveTowards(near, 0, dt * 3);
+            bool ahead = side == b.face;
+
+            // hand: swings while running, reaches toward the other when close
+            Vector2 rest = new Vector2(0.27f, 0.36f + Mathf.Sin(phase) * (b.grounded ? 0.04f : 0));
+            Vector2 reach = new Vector2(ahead ? 0.36f : -0.3f, 0.04f);
+            handLocal = Vector2.Lerp(handLocal, Vector2.Lerp(rest, reach, Mathf.SmoothStep(0, 1, near)), dt * 10f);
+            hand.localPosition = handLocal;
+
+            // eyes: glance toward the other one when near, wide open when startled
+            flinchT = Mathf.MoveTowards(flinchT, 0, dt);
+            Vector2 lookT = new Vector2((ahead ? 0.025f : -0.03f) * near, -0.04f * near);
+            if (flinchT > 0) lookT = new Vector2(ahead ? 0.03f : -0.03f, -0.05f);
+            look = Vector2.Lerp(look, lookT, dt * 8f);
+            eyeL.transform.localPosition = new Vector3(0.0f + look.x, 0.72f + look.y, 0);
+            eyeR.transform.localPosition = new Vector3(0.15f + look.x, 0.72f + look.y, 0);
+            if (flinchT > 0) vis.localPosition += new Vector3(Mathf.Sin(Time.time * 60f) * 0.02f * flinchT, 0, 0);
+
             blinkT -= dt;
-            float eyeH = 0.1f;
-            if (blinkT < 0) { eyeH = 0.015f; if (blinkT < -0.12f) blinkT = Random.Range(2f, 5f); }
-            Art.Size(eyeL, new Vector2(0.055f, eyeH)); Art.Size(eyeR, new Vector2(0.055f, eyeH));
+            float eyeH = flinchT > 0 ? 0.14f : 0.1f, eyeW = flinchT > 0 ? 0.075f : 0.055f;
+            if (blinkT < 0 && flinchT <= 0) { eyeH = 0.015f; if (blinkT < -0.12f) blinkT = Random.Range(2f, 5f); }
+            Art.Size(eyeL, new Vector2(eyeW, eyeH)); Art.Size(eyeR, new Vector2(eyeW, eyeH));
 
             flash = Mathf.MoveTowards(flash, 0, dt * 2.5f);
             glow.color = Art.A(Color.Lerp(accent, Color.white, flash), (eli ? 0.35f : 0.25f) + flash * 0.6f);

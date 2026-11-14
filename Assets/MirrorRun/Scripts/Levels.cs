@@ -19,6 +19,7 @@ namespace MirrorRun
         public const int W = 32;
         public string name, hint;
         public string help;       // shown after the player falls twice on this level
+        public string scene = "door"; // background set dressing: door stairs kitchen hall roof street storm crack
         public string[] top, bottom;
         public bool storm, final;
         public string[] memory;   // interlude shown AFTER this level (optional)
@@ -30,7 +31,7 @@ namespace MirrorRun
         {
             // 1. FRONT DOOR: they move in opposite directions. Walls hold one still.
             new LevelDef {
-                name = "FRONT DOOR",
+                name = "FRONT DOOR", scene = "door",
                 hint = "← →  or  A D   -   one pair of hands, two worlds",
                 top = new[] {
                     "................................",
@@ -57,7 +58,7 @@ namespace MirrorRun
             },
             // 2. STAIRS: one jump button, two jumps.
             new LevelDef {
-                name = "STAIRS",
+                name = "STAIRS", scene = "stairs",
                 hint = "SPACE / W / ↑  to jump   -   they always jump together",
                 top = new[] {
                     "................................",
@@ -85,7 +86,7 @@ namespace MirrorRun
             },
             // 3. KITCHEN: a jump that saves Mina kills Eli. Line them up first.
             new LevelDef {
-                name = "KITCHEN",
+                name = "KITCHEN", scene = "kitchen",
                 hint = "Careful: when Mina jumps, Eli jumps too",
                 help = "TIP: hold ← first. Mina waits at the wall while Eli walks away from the knives. Then go → and jump.",
                 top = new[] {
@@ -113,7 +114,7 @@ namespace MirrorRun
             },
             // 4. HALLWAY: a lever in one world opens a gate in the other.
             new LevelDef {
-                name = "HALLWAY",
+                name = "HALLWAY", scene = "hall",
                 hint = "A lever in one world opens a gate in the other",
                 help = "TIP: go ← first. Mina pulls her lever, then Eli reaches his. Then go →.",
                 top = new[] {
@@ -142,7 +143,7 @@ namespace MirrorRun
             },
             // 5. ROOFTOPS: lanterns light the path in the other world.
             new LevelDef {
-                name = "ROOFTOPS",
+                name = "ROOFTOPS", scene = "roof",
                 hint = "Light a lantern to reveal the other's path",
                 help = "TIP: hold ← until both stop at the edges. Now they mirror each other perfectly. Jump onto the lantern ledges together.",
                 top = new[] {
@@ -170,7 +171,7 @@ namespace MirrorRun
             },
             // 6. STREETS: the rift. For the first time they move TOGETHER.
             new LevelDef {
-                name = "STREETS",
+                name = "STREETS", scene = "street",
                 hint = "Something here bends the mirror...",
                 top = new[] {
                     "................................",
@@ -198,7 +199,7 @@ namespace MirrorRun
             },
             // 7. THE STORM: the floor crumbles. Don't stop. One leap can save both.
             new LevelDef {
-                name = "THE STORM",
+                name = "THE STORM", scene = "storm",
                 hint = "Don't stop running",
                 storm = true,
                 top = new[] {
@@ -227,7 +228,7 @@ namespace MirrorRun
             },
             // 8. THE CRACK: the worlds are perfect mirrors now. Moving apart brings them together.
             new LevelDef {
-                name = "THE CRACK",
+                name = "THE CRACK", scene = "crack",
                 hint = "",
                 help = "TIP: hold ← until both stop at the edges. Then they move as perfect mirrors.",
                 final = true,
