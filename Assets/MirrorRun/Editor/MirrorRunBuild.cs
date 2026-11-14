@@ -17,7 +17,7 @@ namespace MirrorRun.EditorTools
             var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { Scene },
-                locationPathName = "Builds/Windows/MirrorRun.exe",
+                locationPathName = "Builds/MirrorRun-Windows/MirrorRun.exe",
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.None,
             });
