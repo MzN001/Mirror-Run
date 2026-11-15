@@ -1,0 +1,42 @@
+MIRROR RUN - VOICE SCRIPT
+Mina = girl, Eli = her little brother. Record each line as its own file, named exactly as shown.
+Save as .wav or .mp3 (not .m4a). Put the files in Assets/MirrorRun/Resources/Voice, then rebuild.
+
+m_pro1.wav   MINA:  The night of the big storm, all the lights went out. Eli wasn't scared. I was.
+e_pro2.wav   ELI:   Mina, come look! The sky is cracking open!
+m_pro3.wav   MINA:  Eli, get away from the window! Come back!
+e_pro4.wav   ELI:   Let go! I just want to see!
+m_pro5.wav   MINA:  I'm not letting go!
+m_intro1.wav   MINA:  Eli? Eli! I was holding your hand. I was holding it!
+e_intro1.wav   ELI:   Mina? It's so dark... why is everything upside down?
+m_l1.wav   MINA:  It's our house... but it's too bright. Like a summer that never ends.
+e_l1.wav   ELI:   Our house. But cold. Like nobody's lived here in years.
+m_l1win.wav   MINA:  Did you feel that? The thread... it pulled.
+e_l2.wav   ELI:   Every time I step forward, something pulls me back.
+m_l2.wav   MINA:  It's like you're walking away from me. But you're not... are you?
+m_l3.wav   MINA:  Mum's kitchen. Careful, Eli. You always touch the knives.
+e_l3.wav   ELI:   Jump first, then dash! Like when we raced down the hall.
+e_l4.wav   ELI:   A lever. If I pull it... does a door open for you?
+m_l4.wav   MINA:  A door just opened by itself. Was that you?
+m_l5.wav   MINA:  You were always scared of heights.
+e_l5.wav   ELI:   Then I'll light the way. You did it for me. Every night.
+m_l6.wav   MINA:  These streets feel different. Like the walls are thinner here.
+e_rift.wav   ELI:   Mina... we're walking the same way. For the first time.
+m_rift.wav   MINA:  I can feel you. Right beside me.
+m_l7.wav   MINA:  The storm is back! Don't stop, Eli. Run!
+e_l7.wav   ELI:   I won't let go. I promise I won't let go.
+e_l8.wav   ELI:   There. The light in the middle.
+m_l8.wav   MINA:  Come home, Eli.
+e_mem1.wav   ELI:   Your shoes were always next to mine. Even when we fought.
+m_mem2.wav   MINA:  You blew out my candle by accident. I pretended to be mad.
+e_mem3.wav   ELI:   You said if the thunder came, we just hold on. That's all.
+m_mem4.wav   MINA:  You drew your hand on the window. I drew mine on the other side.
+e_end1.wav   ELI:   I thought you let go.
+m_end2.wav   MINA:  I didn't let go.
+m_end3.wav   MINA:  I just moved the other way.
+e_end4.wav   ELI:   ...So did I.
+e_secret.wav   ELI:   Two pairs of shoes by the front door. Both of them dry.
+e_call1.wav   ELI:   Mina?!
+e_call2.wav   ELI:   Mina, where did you go?
+m_call1.wav   MINA:  Eli!
+m_call2.wav   MINA:  Eli, hold on!
