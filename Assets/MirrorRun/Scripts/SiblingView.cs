@@ -17,13 +17,13 @@ namespace MirrorRun
         public bool celebrate;      // set by Game on a win
 
         Transform vis;
-        SpriteRenderer body, glow, shadow;
+        SpriteRenderer body, glow, shadow, outline;
         Vector2 squash = Vector2.one;
         float phase, flash, flinchT, idleT, talkT;
         Vector2 handLocal = new Vector2(0.28f, 0.4f);
 
         static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
-        const float SpriteH = 1.6f;   // world units for the full 96x128 pose image
+        const float SpriteH = 2.2f;   // world units for the full 96x128 pose image
 
         public static SiblingView Create(Transform worldRoot, Body b, bool eli)
         {
@@ -62,6 +62,10 @@ namespace MirrorRun
             var go = new GameObject("body"); go.transform.SetParent(vis, false);
             body = go.AddComponent<SpriteRenderer>();
             body.sharedMaterial = Art.SpriteMat; body.sortingOrder = 24;
+            // outline so they pop off the painted backdrops: dark around Mina, light around Eli
+            var og = new GameObject("outline"); og.transform.SetParent(go.transform, false); og.transform.localScale = eli ? new Vector3(1.16f, 1.08f, 1) : new Vector3(1.1f, 1.05f, 1);
+            outline = og.AddComponent<SpriteRenderer>(); outline.sharedMaterial = Art.SpriteMat; outline.sortingOrder = 23;
+            outline.color = eli ? new Color(0.92f, 0.85f, 1f, 0.95f) : new Color(0.12f, 0.06f, 0.03f, 0.95f);
             SetPose("idle");
         }
 
@@ -69,7 +73,7 @@ namespace MirrorRun
         {
             var s = Pose(name) ?? Pose("idle");
             if (s == null || body.sprite == s) return;
-            body.sprite = s;
+            body.sprite = s; if (outline) outline.sprite = s;
             // fit the pose so the whole image is SpriteH tall, feet on the ground
             var bs = s.bounds.size;
             float k = SpriteH / bs.y;

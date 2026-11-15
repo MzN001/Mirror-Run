@@ -122,7 +122,8 @@ namespace MirrorRun
                     // Hand-drawn terrain (Kenney, CC0): pick the right 9-slice piece from the neighbours.
                     bool buried = SolidChar(g.At(x, r + 1)) && (r == 0 || SolidChar(g.At(x, r - 1))) && (x == 0 || SolidChar(g.At(x - 1, r))) && (x == g.W - 1 || SolidChar(g.At(x + 1, r)));
                     float dk = buried ? 0.82f : 1f;
-                    list.Add(Art.Quad("tile", T, TerrainPiece(x, r), new Color(dk, dk, dk, 1f), ctr, new Vector2(1.01f, 1.01f), 0));
+                    Color wt = IsInterior(L.scene) ? Color.white : (eli ? new Color(0.78f, 0.66f, 1f) : new Color(1f, 0.86f, 0.6f));   // tiles take the colour of their world
+                    list.Add(Art.Quad("tile", T, TerrainPiece(x, r), new Color(dk * wt.r, dk * wt.g, dk * wt.b, 1f), ctr, new Vector2(1.01f, 1.01f), 0));
                     bool exposed = !SolidChar(g.At(x, r + 1)) && g.At(x, r + 1) != '%';
                     // a little life on top of the ground: bushes, rocks, flowers
                     if (exposed && r + 1 < g.H && g.At(x, r + 1) == '.' && IsOutdoor())

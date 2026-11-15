@@ -37,13 +37,13 @@ namespace MirrorRun
         bool IsOutdoor() => !IsInterior(L.scene) && L.scene != "crack";
 
         // The painted backdrops from the character sheet: golden forest for Mina, purple ruins for Eli.
-        bool painted;
+        bool painted; float paintW;
         bool PaintedBackdrop()
         {
             var s = Resources.Load<Sprite>("Sprites/Bg/" + (eli ? "dark" : "light"));
             if (s == null) return false;
             foreach (Transform c in farT) Destroy(c.gameObject);     // the painting has its own sky, sun and moon
-            float h = g.H + 7f, w = h * s.bounds.size.x / s.bounds.size.y;
+            float h = g.H + 7f, w = h * s.bounds.size.x / s.bounds.size.y; paintW = w;
             int i = 0;
             for (float x = -40; x < g.W + 40; x += w, i++)
             {
@@ -146,7 +146,9 @@ namespace MirrorRun
         // Called by Game every frame: the far layer drifts slower than the camera.
         public void Parallax(float camX)
         {
-            if (farT) farT.localPosition = new Vector3(camX * 0.35f, 0, 0);
+            // parallax plus a slow drift; the mirrored panels repeat every two widths, so the drift wraps seamlessly
+            float drift = paintW > 0 ? -((Time.time * 0.35f) % (paintW * 2f)) : 0f;
+            if (farT) farT.localPosition = new Vector3(camX * 0.35f + drift, 0, 0);
             if (midT) midT.localPosition = new Vector3(camX * 0.15f, 0, 0);
         }
 
