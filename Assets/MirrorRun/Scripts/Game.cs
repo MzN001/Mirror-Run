@@ -51,7 +51,7 @@ namespace MirrorRun
 
         string[] interLines; float interT; int interIdx;
         float endA1, endA2, endA3, resultsA;
-        float endCard, endWalk, endHands, creditsA, bars;
+        float endCard, endWalk, endHands, creditsA, bars, endE1, endE4;
         int endHug = -1; Texture2D[] hugTex;
         GUIStyle sSerif, sSerifBig;
         Texture2D[] minaWalk, eliWalk; Texture2D minaIdle, eliIdle;
@@ -227,7 +227,7 @@ namespace MirrorRun
             split = 1; fade = 1; titleA = 0;
             camOverride = true; camOvPos = new Vector2(7.6f - half, 3.0f); camOvSize = 3.6f;
             camPos = camOvPos; camSize = camOvSize; cam.orthographicSize = camSize;
-            rain.volume = 0; rain.Play();
+            rain.volume = 0; rain.Stop();   // no rain hiss in the opening: just the room, the thunder and their voices
             bool skip = false;
 
             IEnumerator Beat(string scene, System.Action<float> act)
@@ -251,7 +251,7 @@ namespace MirrorRun
 
             for (float t = 0; t < 1.6f && !skip; t += Time.deltaTime)
             {
-                fade = 1 - t / 1.6f; rain.volume = t * 0.3f;
+                fade = 1 - t / 1.6f;
                 camOvSize = Mathf.Lerp(3.6f, 3.3f, t / 1.6f);
                 if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Escape)) skip = true;
                 yield return null;
@@ -357,7 +357,7 @@ namespace MirrorRun
             flash = 1f; flashCol = Color.white;
             camOverride = false; cine = false;
             deaths = 0; levelDeaths = 0; runTime = 0; timing = false; shardsGot.Clear();
-            endA1 = endA2 = endA3 = resultsA = 0; endCard = endWalk = endHands = creditsA = 0; endHug = -1; interIdx = 0;
+            endA1 = endA2 = endA3 = resultsA = 0; endCard = endWalk = endHands = creditsA = endE1 = endE4 = 0; endHug = -1; interIdx = 0;
             LoadLevel(0);
             FitCamera(); camSize = baseSize; camPos = Vector2.zero; cam.orthographicSize = camSize;
             split = 1; fade = 0;
@@ -549,15 +549,15 @@ namespace MirrorRun
             st = St.Intro;
             FitCamera(); cam.orthographicSize = camSize = baseSize; camPos = Vector2.zero;
             deaths = 0; levelDeaths = 0; runTime = 0; timing = false; shardsGot.Clear();
-            endA1 = endA2 = endA3 = resultsA = 0; endCard = endWalk = endHands = creditsA = 0; endHug = -1; interIdx = 0;
+            endA1 = endA2 = endA3 = resultsA = 0; endCard = endWalk = endHands = creditsA = endE1 = endE4 = 0; endHug = -1; interIdx = 0;
             LoadLevel(0);
             Vector2 ms = sim.mina.p, es = sim.eli.p;
             sim.mina.p.x = LW / 2f - 0.28f; sim.eli.p.x = LW / 2f + 0.28f; sim.mina.face = 1; sim.eli.face = -1;
             fade = 0; split = 0; titleA = 0;
             if (!fromPrologue)
             {
-                rain.volume = 0; rain.Play();
-                for (float t = 0; t < 1.1f; t += Time.deltaTime) { rain.volume = t * 0.5f; yield return null; }
+                rain.volume = 0; rain.Stop();
+                for (float t = 0; t < 1.1f; t += Time.deltaTime) { yield return null; }
             }
 
             // lightning splits the world
@@ -720,12 +720,12 @@ namespace MirrorRun
             }
             endHug = 8;
             yield return Wait(0.6f);
-            yield return SayAndWait("end1");
-            StartCoroutine(FadeVal(v => endA1 = v, 1.2f));
-            yield return SayAndWait("end2");
-            StartCoroutine(FadeVal(v => endA2 = v, 1.2f));
-            yield return SayAndWait("end3");
-            yield return SayAndWait("end4");
+            StartCoroutine(FadeVal(v => endE1 = v, 0.8f)); yield return SayAndWait("end1");
+
+            StartCoroutine(FadeVal(v => endA1 = v, 0.8f)); yield return SayAndWait("end2");
+
+            StartCoroutine(FadeVal(v => endA2 = v, 0.8f)); yield return SayAndWait("end3");
+            StartCoroutine(FadeVal(v => endE4 = v, 0.8f)); yield return SayAndWait("end4");
             yield return Wait(1.2f);
             if (shardsGot.Count >= totalShards)
             {
@@ -974,7 +974,7 @@ namespace MirrorRun
             mTop.volume = Mathf.Lerp(mTop.volume, topVol * musicMul, dt * 2);
             mBot.volume = Mathf.Lerp(mBot.volume, botVol * musicMul, dt * 2);
             mTog.volume = togVol * musicMul * (st == St.Intro ? 0 : 1);
-            if (st != St.Intro) rain.volume = Mathf.Lerp(rain.volume, rainTarget, dt * 1.5f);
+            if (st != St.Intro && rain.isPlaying) rain.volume = Mathf.Lerp(rain.volume, rainTarget, dt * 1.5f);
 
             // storm: lightning
             if (L != null && L.storm && st == St.Play)
@@ -1207,6 +1207,11 @@ namespace MirrorRun
             foreach (var s in new[] { sBig, sMid, sSmall, sHud }) s.wordWrap = false;
             sMid.richText = true;
             var serif = Font.CreateDynamicFontFromOSFont(new[] { "Georgia", "Palatino Linotype", "Times New Roman" }, 32);
+            // one storybook serif for the whole game: italic for spoken and story text, upright for UI
+            sBig.font = serif;
+            sMid.font = serif; sMid.fontStyle = FontStyle.Italic; sMid.fontSize = Mathf.RoundToInt(Screen.height / 24f);
+            sSmall.font = serif; sSmall.fontSize = Mathf.RoundToInt(Screen.height / 38f);
+            sHud.font = serif;
             sSerif = new GUIStyle(sMid) { font = serif, fontStyle = FontStyle.Italic, fontSize = Mathf.RoundToInt(Screen.height / 20f) };
             sSerifBig = new GUIStyle(sBig) { font = serif, fontStyle = FontStyle.Normal, fontSize = Mathf.RoundToInt(Screen.height / 9f) };
             sHudC = new GUIStyle(sHud) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(Screen.height / 34f) };
@@ -1232,8 +1237,9 @@ namespace MirrorRun
         void DrawSubtitle(float W, float H)
         {
             if (subLine == null || subA <= 0.01f) return;
+            if (st == St.Ending && endCard > 0.01f || st == St.Results) return;   // the ending writes its lines in the sky instead
             bool black = prologue || interLines != null || st == St.Ending;
-            Color c = subLine.eli ? new Color(0.62f, 0.9f, 1f) : new Color(1f, 0.85f, 0.6f);
+            Color c = subLine.eli ? new Color(0.78f, 0.88f, 1f) : new Color(1f, 0.94f, 0.86f);   // same cream / moonlight as the ending text
             float y = black ? H * 0.82f : (subLine.eli ? H * 0.70f : H * 0.24f);
             bool inBar = bars > 0.5f;
             if (inBar) y = H * 0.905f;   // cinematic: subtitles live in the bottom letterbox bar
@@ -1423,9 +1429,13 @@ namespace MirrorRun
             // the last lines, then the title
             float la = 1 - creditsA;
             Color ink = new Color(1f, 0.94f, 0.86f);
-            Label(new Rect(0, H * 0.15f, W, H * 0.08f), "I didn't let go.", sSerif, Art.A(ink, endA1 * la), true);
-            Label(new Rect(0, H * 0.23f, W, H * 0.08f), "I just moved the other way.", sSerif, Art.A(ink, endA2 * la), true);
-            Label(new Rect(0, H * 0.33f, W, H * 0.06f), "Two pairs of shoes by the front door. Both of them dry.", sSmall, Art.A(ink, endA3 * la * 0.85f), true);
+            // the whole last conversation, written in the sky as it is spoken (no subtitles below)
+            Color inkE = new Color(0.78f, 0.88f, 1f);
+            Label(new Rect(0, H * 0.12f, W, H * 0.075f), "I thought you let go.", sSerif, Art.A(inkE, endE1 * la), true);
+            Label(new Rect(0, H * 0.195f, W, H * 0.075f), "I didn't let go.", sSerif, Art.A(ink, endA1 * la), true);
+            Label(new Rect(0, H * 0.27f, W, H * 0.075f), "I just moved the other way.", sSerif, Art.A(ink, endA2 * la), true);
+            Label(new Rect(0, H * 0.345f, W, H * 0.075f), "...So did I.", sSerif, Art.A(inkE, endE4 * la), true);
+            Label(new Rect(0, H * 0.43f, W, H * 0.06f), "Two pairs of shoes by the front door. Both of them dry.", sSmall, Art.A(ink, endA3 * la * 0.85f), true);
             if (creditsA > 0)
             {
                 float ty = Mathf.Lerp(H * 0.2f, H * 0.13f, resultsA);
