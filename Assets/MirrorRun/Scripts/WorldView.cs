@@ -126,11 +126,11 @@ namespace MirrorRun
                     if (painted)
                     {
                         // painterly tiles that belong to the backdrop: dark earth + golden moss (Mina), dusky violet stone + glowing crystal (Eli)
-                        Color body = eli ? new Color(0.36f, 0.3f, 0.52f) : new Color(0.42f, 0.28f, 0.18f);
+                        Color body = eli ? new Color(0.72f, 0.66f, 0.95f) : new Color(0.42f, 0.28f, 0.18f);
                         list.Add(Art.Quad("tile", T, Art.TileSprite("stone", (x * 7 + r * 3) & 3), body * dk + new Color(0, 0, 0, 1 - dk), ctr, new Vector2(1.02f, 1.02f), 0));
                         if (!SolidChar(g.At(x, r + 1)))
                         {
-                            Color edge = eli ? new Color(0.78f, 0.55f, 1f) : new Color(1f, 0.82f, 0.35f);
+                            Color edge = eli ? new Color(0.92f, 0.8f, 1f) : new Color(1f, 0.82f, 0.35f);
                             list.Add(Art.Quad("edge", T, Art.Px, edge, new Vector2(x + .5f, r + 0.95f), new Vector2(1.02f, 0.1f), 1));
                             list.Add(Art.Quad("edgeGlow", T, Art.Glow, Art.A(edge, 0.35f), new Vector2(x + .5f, r + 1f), new Vector2(1.6f, 0.6f), 1, true));
                             list.Add(Art.Quad("moss", T, Art.EdgeSprite(eli ? "crystal" : "moss"), eli ? new Color(0.8f, 0.6f, 1f, 0.9f) : new Color(1f, 0.85f, 0.4f), new Vector2(x + .5f, r + 0.9f), new Vector2(1.05f, 0.45f), 3));

@@ -47,7 +47,7 @@ namespace MirrorRun
             int i = 0;
             for (float x = -40; x < g.W + 40; x += w, i++)
             {
-                var sr = QA("paint", s, Color.white, x + w / 2, h / 2 - 0.3f, w + 0.02f, h, -98, false, 0, farT);
+                var sr = QA("paint", s, eli ? new Color(0.42f, 0.38f, 0.55f) : Color.white, x + w / 2, h / 2 - 0.3f, w + 0.02f, h, -98, false, 0, farT);   // dark world backdrop pushed back so floors pop
                 sr.flipX = (i & 1) == 1;   // mirror every other panel so the edges meet seamlessly
             }
             return true;
