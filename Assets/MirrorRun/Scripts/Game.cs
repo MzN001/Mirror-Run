@@ -269,32 +269,52 @@ namespace MirrorRun
             });
             sim.eli.v.x = sim.mina.v.x = 0;
             if (!skip) yield return Lightning(1f);
-            // Mina catches his hand and pulls him back (pull frames: reach, grab, lean back)
+            // PULL BACK (save from danger): one two-person animation. Eli leans toward the window,
+            // Mina runs in, grabs his cloak and pulls him home. The single sprites hide while it plays.
+            var duoFrames = new Sprite[8];
+            for (int i = 0; i < 8; i++)
+            {
+                var tex = Resources.Load<Texture2D>("Sprites/Duo/pb" + i);
+                if (tex != null) duoFrames[i] = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0f), 128.7f);
+            }
+            var duoGo = new GameObject("PullBack"); duoGo.transform.SetParent(topV.transform, false);
+            var duo = duoGo.AddComponent<SpriteRenderer>(); duo.sharedMaterial = Art.SpriteMat; duo.sortingOrder = 24;
+            const float duoX = 7.0f, duoY = 1.0f;
+            void ShowDuo(int f, float dx = 0)
+            {
+                duo.sprite = duoFrames[Mathf.Clamp(f, 0, 7)];
+                duoGo.transform.localPosition = new Vector3(duoX + dx, duoY, 0);
+            }
+            bool duoOn = duoFrames[0] != null;
+            if (duoOn) { minaV.SetHidden(true); eliV.SetHidden(true); ShowDuo(0); }
+            else duoGo.SetActive(false);
+
+            // "Eli, get away from the window! Come back!": approach, grab his cloak, start pulling
             if (!skip) yield return Beat("pro3", t =>
             {
-                sim.mina.face = -1;
-                sim.mina.p.x = Mathf.Lerp(8.2f, 7.75f, Mathf.SmoothStep(0, 1, t / 0.5f));
-                minaV.pullFrame = t < 0.6f ? 1 + Mathf.Min(2, (int)(t / 0.2f)) : 4 + (int)(t * 6f) % 3;
+                if (!duoOn) return;
+                ShowDuo(t < 0.35f ? 0 : t < 0.8f ? 1 : 2, Mathf.Lerp(0.25f, 0f, Mathf.SmoothStep(0, 1, t / 0.4f)));
+                if (t > 0.35f && t < 0.4f) minaV.Squash(0.9f, 1.1f);
             });
-            // tug of war: he pulls toward the window, she pulls him home
+            // "Let go! I just want to see!": the tug of war, Pull A, B, C
             if (!skip) yield return Beat("pro4", t =>
             {
-                sim.eli.face = 1;   // he turns back to her, both of them pulling
-                float tug = Mathf.Sin(t * 14f) * 0.06f;
-                sim.eli.p.x = 6.75f + tug; sim.mina.p.x = 7.75f + tug;
-                eliV.pullFrame = 4 + (int)(t * 7f) % 3;
-                minaV.pullFrame = 4 + ((int)(t * 7f) + 1) % 3;
-                shake = Mathf.Max(shake, 0.08f);
+                if (!duoOn) return;
+                int f = 3 + (int)(t * 6f) % 3;
+                ShowDuo(f, Mathf.Sin(t * 12f) * 0.05f);
+                shake = Mathf.Max(shake, 0.06f);
             });
+            // "I'm not letting go!": she digs in and pulls harder
             if (!skip) yield return Beat("pro5", t =>
             {
-                float tug = Mathf.Sin(t * 18f) * 0.08f;
-                sim.eli.p.x = 6.75f + tug; sim.mina.p.x = 7.75f + tug;
-                eliV.pullFrame = 5 + (int)(t * 9f) % 2;
-                minaV.pullFrame = 5 + ((int)(t * 9f) + 1) % 2;
+                if (!duoOn) return;
+                ShowDuo(4 + (int)(t * 9f) % 2, 0.06f + Mathf.Sin(t * 20f) * 0.04f);
                 shake = Mathf.Max(shake, 0.12f); camOvSize = Mathf.Lerp(3.0f, 2.6f, t / 1.2f);
             });
-            minaV.pullFrame = eliV.pullFrame = -1;
+            // the strike tears them apart: back to the two single sprites, where the duo left them
+            Destroy(duoGo);
+            sim.eli.p.x = 6.6f; sim.mina.p.x = 7.7f; sim.eli.face = -1; sim.mina.face = -1;
+            minaV.SetHidden(false); eliV.SetHidden(false);
 
             if (!skip)
             {

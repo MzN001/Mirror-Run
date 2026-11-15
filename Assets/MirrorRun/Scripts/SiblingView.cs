@@ -95,6 +95,7 @@ namespace MirrorRun
         public void Flash() => flash = 1f;
         public void Flinch() { flinchT = 0.8f; squash = new Vector2(0.85f, 1.15f); }
         public void Spawn() { squash = new Vector2(0.5f, 1.5f); flash = 1f; }
+        public void SetHidden(bool h) { if (vis) vis.gameObject.SetActive(!h); if (shadow) shadow.enabled = !h; }
 
         // The thread is tied to the hand.
         public Vector3 HandWorld =>

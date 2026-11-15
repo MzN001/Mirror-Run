@@ -30,6 +30,7 @@ namespace TextureTools
             ("/sprites/mina/", TexProfile.Critical),    // Mina and Eli: pre-downscaled, smooth filtering, no compression
             ("/sprites/eli/", TexProfile.Critical),
             ("/sprites/hug/", TexProfile.Critical),     // the ending reunion frames
+            ("/sprites/duo/", TexProfile.Critical),     // the opening pull-back frames
             ("_px.",       TexProfile.PixelArt),      // hero_px.png
             ("/critical/", TexProfile.Critical),
             ("_hq.",       TexProfile.Critical),      // logo_hq.png
