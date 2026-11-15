@@ -161,8 +161,8 @@ namespace MirrorRun
             Art.Size(shadow, new Vector2(b.grounded ? 0.95f : 0.6f, b.grounded ? 0.22f : 0.14f));
 
             flash = Mathf.MoveTowards(flash, 0, dt * 2.5f);
-            glow.color = Art.A(Color.Lerp(accent, Color.white, flash), 0.14f + flash * 0.6f);
-            Art.Size(glow, Vector2.one * (2.2f + flash * 1.5f));
+            glow.color = Art.A(Color.Lerp(eli ? new Color(0.8f, 0.65f, 1f) : accent, Color.white, flash), (eli ? 0.5f : 0.14f) + flash * 0.6f);
+            Art.Size(glow, Vector2.one * ((eli ? 3.4f : 2.2f) + flash * 1.5f));
         }
     }
 }
