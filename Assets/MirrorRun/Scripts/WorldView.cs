@@ -123,10 +123,23 @@ namespace MirrorRun
                     bool buried = SolidChar(g.At(x, r + 1)) && (r == 0 || SolidChar(g.At(x, r - 1))) && (x == 0 || SolidChar(g.At(x - 1, r))) && (x == g.W - 1 || SolidChar(g.At(x + 1, r)));
                     float dk = buried ? 0.82f : 1f;
                     Color wt = IsInterior(L.scene) ? Color.white : (eli ? new Color(0.78f, 0.66f, 1f) : new Color(1f, 0.86f, 0.6f));   // tiles take the colour of their world
-                    list.Add(Art.Quad("tile", T, TerrainPiece(x, r), new Color(dk * wt.r, dk * wt.g, dk * wt.b, 1f), ctr, new Vector2(1.01f, 1.01f), 0));
+                    if (painted)
+                    {
+                        // painterly tiles that belong to the backdrop: dark earth + golden moss (Mina), dusky violet stone + glowing crystal (Eli)
+                        Color body = eli ? new Color(0.36f, 0.3f, 0.52f) : new Color(0.42f, 0.28f, 0.18f);
+                        list.Add(Art.Quad("tile", T, Art.TileSprite("stone", (x * 7 + r * 3) & 3), body * dk + new Color(0, 0, 0, 1 - dk), ctr, new Vector2(1.02f, 1.02f), 0));
+                        if (!SolidChar(g.At(x, r + 1)))
+                        {
+                            Color edge = eli ? new Color(0.78f, 0.55f, 1f) : new Color(1f, 0.82f, 0.35f);
+                            list.Add(Art.Quad("edge", T, Art.Px, edge, new Vector2(x + .5f, r + 0.95f), new Vector2(1.02f, 0.1f), 1));
+                            list.Add(Art.Quad("edgeGlow", T, Art.Glow, Art.A(edge, 0.35f), new Vector2(x + .5f, r + 1f), new Vector2(1.6f, 0.6f), 1, true));
+                            list.Add(Art.Quad("moss", T, Art.EdgeSprite(eli ? "crystal" : "moss"), eli ? new Color(0.8f, 0.6f, 1f, 0.9f) : new Color(1f, 0.85f, 0.4f), new Vector2(x + .5f, r + 0.9f), new Vector2(1.05f, 0.45f), 3));
+                        }
+                    }
+                    else list.Add(Art.Quad("tile", T, TerrainPiece(x, r), new Color(dk * wt.r, dk * wt.g, dk * wt.b, 1f), ctr, new Vector2(1.01f, 1.01f), 0));
                     bool exposed = !SolidChar(g.At(x, r + 1)) && g.At(x, r + 1) != '%';
                     // a little life on top of the ground: bushes, rocks, flowers
-                    if (exposed && r + 1 < g.H && g.At(x, r + 1) == '.' && IsOutdoor())
+                    if (!painted && exposed && r + 1 < g.H && g.At(x, r + 1) == '.' && IsOutdoor())
                     {
                         int h = (x * 73 + r * 37 + (eli ? 11 : 0)) % 9;
                         string deco = h == 0 ? "bush" : h == 4 ? "rock" : h == 7 && !eli ? "mushroom_red" : null;
