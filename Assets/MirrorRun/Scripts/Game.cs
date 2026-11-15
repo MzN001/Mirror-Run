@@ -647,7 +647,7 @@ namespace MirrorRun
             LoadLevel(li + 1);
             ShowBanner();
             st = St.Play;
-            Say("L" + (li + 1), 0.9f);
+            Say(L.talk ?? "L" + (li + 1), 0.9f);
             yield return Fade(0, 0.45f);
         }
 
@@ -1532,7 +1532,7 @@ namespace MirrorRun
                 Fill(new Rect(0, 0, W, H), Color.black);
                 float a = Mathf.Clamp01(interT / 1f) * Mathf.Clamp01((7.5f - interT) / 0.5f);
                 // two lights drifting closer with every memory
-                float gap = Mathf.Lerp(0.32f, 0.04f, interIdx / 7f) * W;
+                float gap = Mathf.Lerp(0.32f, 0.04f, interIdx / 3f) * W;
                 float dy = Mathf.Sin(Time.time * 1.3f) * 4;
                 var old = GUI.color;
                 GUI.color = Art.A(Pal.MinaAccent, a * 0.9f); GUI.DrawTexture(new Rect(W / 2 - gap / 2 - 9, H * 0.36f + dy, 18, 18), Art.Circle.texture);

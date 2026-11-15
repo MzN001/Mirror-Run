@@ -19,6 +19,7 @@ namespace MirrorRun
     {
         public string name, hint;
         public string help;       // shown after the player falls twice on this level
+        public string talk;              // dialogue scene played when the level starts (default "L" + number)
         public string memScene;          // voice line for the memory card shown after this level
         public string scene = "door"; // background set dressing: door stairs kitchen hall roof street storm crack
         public string[] top, bottom;
@@ -148,7 +149,7 @@ namespace MirrorRun
                 .Put(45, 1, 'E');
             var e3 = m3.Mirror().Put(37, 4, '.');
             var L3 = Make("MUM'S KITCHEN", "kitchen", m3, e3);
-            L3.memory = new[] { "A light left on in the hallway.", "Every night, so he wouldn't be scared." }; L3.memScene = "mem_light";
+            L3.memory = new[] { "Two hands drawn on a foggy window.", "One from each side." }; L3.memScene = "mem4";   // leads into the final level
             L3.hint = "SHIFT / X  to dash   -   jump, then dash";
             L3.tips = new[] { (12, 1, "SPACE, then SHIFT in the air"), (22, 1, "SHIFT  dash smashes crates"), (26, 1, "jump, dash, touch the crystal, dash again") };
             L3.help = "TIP: jump first, then dash at the top of the jump. Touch the green crystal to dash again.";
@@ -228,9 +229,11 @@ namespace MirrorRun
             var e8 = m8.Mirror().Put(28, 5, '.');
             var L8 = Make("THE OTHER SIDE", "crack", m8, e8);
             L8.final = true;
-            L8.hint = "";
+            L8.hint = ""; L8.talk = "L8";
+            L8.tips = new[] { (12, 1, "touch the light: now you move TOGETHER") };
 
-            return new[] { L1, L2, L3, L4, L5, L6, L7, L8 };
+            // four levels: the front door, the stairs, the kitchen, and the other side (the ending)
+            return new[] { L1, L2, L3, L8 };
         }
     }
 }
