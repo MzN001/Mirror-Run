@@ -9,7 +9,7 @@ namespace MirrorRun
     {
         // Threshold above 1: only real highlights (glows stacking in HDR) bloom, not the bright sky.
         public float threshold = 1.05f, knee = 0.35f, intensity = 0.7f, exposure = 0.95f;
-        public float vignette = 0.55f, grain = 0.035f, aberration = 0.012f, saturation = 1.28f, contrast = 1.18f;
+        public float vignette = 0.55f, grain = 0.035f, aberration = 0.002f, saturation = 1.28f, contrast = 1.18f;
         public Color topTint = new Color(1.06f, 0.98f, 0.9f), botTint = new Color(1.12f, 1.15f, 1.38f);
         public Color lift = new Color(0.0f, 0.0f, 0.01f);
         public float blend;            // 0 = two worlds, 1 = one world (the ending)

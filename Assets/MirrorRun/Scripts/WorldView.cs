@@ -71,7 +71,7 @@ namespace MirrorRun
             var rnd = new System.Random(seed);
             float x = -4;
             Color houseC = Color.Lerp(near, eli ? new Color(0.01f, 0.02f, 0.06f) : new Color(0.4f, 0.16f, 0.3f), eli ? 0.45f : 0.5f);
-            painted = PaintedBackdrop();   // every level: the painted light / dark worlds
+            painted = L.name != "HOME" && PaintedBackdrop();   // every level but the house prologue (its window and lightning matter)
             while (!inside && !painted && L.scene != "crack" && x < W + 4)
             {
                 float w = 2 + (float)rnd.NextDouble() * 3f, h = 1.5f + (float)rnd.NextDouble() * 4.5f;

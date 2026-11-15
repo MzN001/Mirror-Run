@@ -18,6 +18,7 @@ namespace MirrorRun
 
         Transform vis;
         SpriteRenderer body, glow, shadow, outline;
+        readonly SpriteRenderer[] outlines = new SpriteRenderer[4];
         Vector2 squash = Vector2.one;
         float phase, flash, flinchT, idleT, talkT;
         Vector2 handLocal = new Vector2(0.28f, 0.4f);
@@ -62,10 +63,15 @@ namespace MirrorRun
             var go = new GameObject("body"); go.transform.SetParent(vis, false);
             body = go.AddComponent<SpriteRenderer>();
             body.sharedMaterial = Art.SpriteMat; body.sortingOrder = 24;
-            // outline so they pop off the painted backdrops: dark around Mina, light around Eli
-            var og = new GameObject("outline"); og.transform.SetParent(go.transform, false); og.transform.localScale = eli ? new Vector3(1.16f, 1.08f, 1) : new Vector3(1.1f, 1.05f, 1);
-            outline = og.AddComponent<SpriteRenderer>(); outline.sharedMaterial = Art.SpriteMat; outline.sortingOrder = 23;
-            outline.color = eli ? new Color(0.92f, 0.85f, 1f, 0.95f) : new Color(0.12f, 0.06f, 0.03f, 0.95f);
+            // a thin, even outline (four offset copies) so they read on the painted backdrops without a halo
+            Color oc = eli ? new Color(0.85f, 0.8f, 1f, 0.55f) : new Color(0.1f, 0.05f, 0.03f, 0.7f);
+            for (int i = 0; i < 4; i++)
+            {
+                var og = new GameObject("outline"); og.transform.SetParent(go.transform, false);
+                outlines[i] = og.AddComponent<SpriteRenderer>(); outlines[i].sharedMaterial = Art.SpriteMat; outlines[i].sortingOrder = 23;
+                outlines[i].color = oc;
+            }
+            outline = outlines[0];
             SetPose("idle");
         }
 
@@ -73,11 +79,14 @@ namespace MirrorRun
         {
             var s = Pose(name) ?? Pose("idle");
             if (s == null || body.sprite == s) return;
-            body.sprite = s; if (outline) outline.sprite = s;
+            body.sprite = s;
             // fit the pose so the whole image is SpriteH tall, feet on the ground
             var bs = s.bounds.size;
             float k = SpriteH / bs.y;
             body.transform.localScale = new Vector3(k, k, 1);
+            float d = 0.022f / k;   // outline thickness in world units
+            Vector2[] dirs = { new Vector2(d, 0), new Vector2(-d, 0), new Vector2(0, d), new Vector2(0, -d) };
+            for (int i = 0; i < 4; i++) if (outlines[i]) { outlines[i].sprite = s; outlines[i].transform.localPosition = dirs[i]; }
             body.transform.localPosition = new Vector3(0, SpriteH / 2f - 0.05f, 0);
         }
 
@@ -161,8 +170,8 @@ namespace MirrorRun
             Art.Size(shadow, new Vector2(b.grounded ? 0.95f : 0.6f, b.grounded ? 0.22f : 0.14f));
 
             flash = Mathf.MoveTowards(flash, 0, dt * 2.5f);
-            glow.color = Art.A(Color.Lerp(eli ? new Color(0.8f, 0.65f, 1f) : accent, Color.white, flash), (eli ? 0.5f : 0.14f) + flash * 0.6f);
-            Art.Size(glow, Vector2.one * ((eli ? 3.4f : 2.2f) + flash * 1.5f));
+            glow.color = Art.A(Color.Lerp(eli ? new Color(0.8f, 0.65f, 1f) : accent, Color.white, flash), (eli ? 0.22f : 0.1f) + flash * 0.6f);
+            Art.Size(glow, Vector2.one * ((eli ? 2.4f : 2.0f) + flash * 1.5f));
         }
     }
 }

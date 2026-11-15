@@ -177,6 +177,36 @@ namespace MirrorRun
         // screenshot of each into a "shots" folder next to the game. No input needed.
         public static bool TourRequested => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mrtour") >= 0;
 
+        public static bool CineRequested => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mrcine") >= 0;
+
+        // Launch with -mrcine: records the opening and the ending as a series of shots.
+        System.Collections.IEnumerator CineTour()
+        {
+            string dir = System.IO.Path.Combine(Application.dataPath, "..", "shots");
+            System.IO.Directory.CreateDirectory(dir);
+            int n = 0;
+            StartCoroutine(PrologueSeq());
+            for (float t = 0; t < 70f && st == St.Intro; t += 2f) { yield return new WaitForSecondsRealtime(2f); ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"A{n++:00}.png")); }
+            yield return new WaitForSecondsRealtime(1.5f); ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"A{n++:00}.png"));
+            yield return new WaitForSecondsRealtime(2.5f); ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"A{n++:00}.png"));
+            int fi = System.Array.FindIndex(Levels.All, l => l.final);
+            st = St.Play; titleA = 0; split = 1; fade = 0; cine = false; camOverride = false;
+            LoadLevel(fi); timing = false;
+            PlaceAt(sim.mina, sim.top, sim.top.W - 4); PlaceAt(sim.eli, sim.bot, sim.bot.W - 4);
+            yield return new WaitForSecondsRealtime(1f);
+            n = 0;
+            StartCoroutine(EndingSeq());
+            for (float t = 0; t < 90f; t += 2f)
+            {
+                yield return new WaitForSecondsRealtime(2f);
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"E{n++:00}.png"));
+                if (st == St.Results && resultsA >= 1) break;
+            }
+            yield return new WaitForSecondsRealtime(3f); ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"E{n++:00}.png"));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "done.txt"), "ok");
+            Application.Quit();
+        }
+
         System.Collections.IEnumerator TourSeq()
         {
             string dir = System.IO.Path.Combine(Application.dataPath, "..", "shots");

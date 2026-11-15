@@ -352,6 +352,50 @@ namespace MirrorRun
             Q("knob", Art.Circle, Art.A(light, 0.8f), x + w * 0.32f, 1 + h * 0.48f, 0.16f, 0.16f, -82);
         }
 
+        // The living room on the night of the storm: sofa, rug, lamp, bookshelf, photos, a blanket fort.
+        void HomeProps()
+        {
+            Color wood = new Color(0.36f, 0.22f, 0.14f), woodD = new Color(0.25f, 0.15f, 0.1f), fabric = new Color(0.55f, 0.3f, 0.28f);
+            // wainscot and floorboards so it reads as a house, not a hallway
+            Q("wainscot", Art.Px, Art.A(woodD, 0.55f), 16f, 1.55f, 40f, 1.1f, -87);
+            Q("wainTrim", Art.Px, Art.A(wood, 0.9f), 16f, 2.12f, 40f, 0.07f, -86);
+            // rug under the kids
+            Q("rug", Art.Round, new Color(0.62f, 0.32f, 0.26f, 0.95f), 8.4f, 1.04f, 4.6f, 0.16f, -79);
+            Q("rugEdge", Art.Round, new Color(0.9f, 0.7f, 0.45f, 0.8f), 8.4f, 1.04f, 4.1f, 0.06f, -78);
+            // sofa with cushions and a blanket
+            Q("sofaBack", Art.Round, fabric, 12.3f, 1.95f, 2.8f, 1.2f, -84);
+            Q("sofaSeat", Art.Round, Color.Lerp(fabric, Color.black, 0.15f), 12.3f, 1.45f, 3.1f, 0.55f, -83);
+            Q("armL", Art.Round, Color.Lerp(fabric, Color.black, 0.25f), 10.85f, 1.6f, 0.45f, 0.9f, -82);
+            Q("armR", Art.Round, Color.Lerp(fabric, Color.black, 0.25f), 13.75f, 1.6f, 0.45f, 0.9f, -82);
+            Q("cushion", Art.Round, new Color(0.95f, 0.8f, 0.45f), 11.6f, 1.95f, 0.6f, 0.5f, -82, false, 8);
+            Q("cushion", Art.Round, new Color(0.45f, 0.42f, 0.75f), 13.0f, 1.95f, 0.6f, 0.5f, -82, false, -8);
+            Q("blanket", Art.Round, new Color(0.85f, 0.6f, 0.5f, 0.9f), 12.6f, 1.55f, 1.3f, 0.35f, -81, false, -4);
+            // floor lamp: the warm light in the room
+            Q("lampPole", Art.Px, woodD, 14.6f, 2.0f, 0.07f, 2.0f, -83);
+            Q("lampBase", Art.Round, woodD, 14.6f, 1.05f, 0.5f, 0.1f, -83);
+            Q("lampShade", Art.Tri, new Color(1f, 0.85f, 0.6f), 14.6f, 3.15f, 0.75f, 0.55f, -82);
+            Glow(14.6f, 3.0f, 6f, 5f, 0.35f, true);
+            // bookshelf left of the window
+            Q("shelf", Art.Px, wood, 1.3f, 2.4f, 1.5f, 2.9f, -85);
+            for (int r = 0; r < 3; r++)
+            {
+                Q("board", Art.Px, woodD, 1.3f, 1.3f + r * 0.95f, 1.5f, 0.08f, -84);
+                for (int b = 0; b < 5; b++)
+                {
+                    Color bc = Color.HSVToRGB(((r * 5 + b) * 0.13f) % 1f, 0.45f, 0.75f);
+                    Q("book", Art.Px, bc, 0.75f + b * 0.24f + r * 0.03f, 1.62f + r * 0.95f, 0.18f, 0.5f + ((b + r) % 3) * 0.06f, -83);
+                }
+            }
+            // family photos above the sofa
+            Frame(11.6f, 3.6f, 0.9f, 0.75f, true);
+            Frame(13.0f, 3.75f, 0.7f, 0.9f, false);
+            // a little blanket fort and a plant by the window
+            Q("fort", Art.Tri, new Color(0.5f, 0.42f, 0.7f, 0.95f), 6.0f, 1.65f, 1.6f, 1.3f, -83);
+            Q("fortDoor", Art.Tri, new Color(1f, 0.85f, 0.5f, 0.5f), 6.0f, 1.4f, 0.5f, 0.8f, -82);
+            Q("pot", Art.Round, new Color(0.7f, 0.4f, 0.28f), 2.8f, 1.25f, 0.45f, 0.5f, -82);
+            Q("leaf", Art.Circle, new Color(0.35f, 0.55f, 0.3f), 2.8f, 1.75f, 0.8f, 0.7f, -83);
+        }
+
         void Sconce(float x, float y, bool flicker = false)
         {
             Q("stem", Art.Px, Ink(0.6f), x, y - 0.25f, 0.08f, 0.4f, -83);
@@ -408,7 +452,8 @@ namespace MirrorRun
 
         void Stairs()
         {
-            Window(4, 6.4f, 2f, 2.4f);
+            if (L.name == "HOME") { Window(4, 3.0f, 1.9f, 1.7f); HomeProps(); }   // prologue: the window at the kids' height, a lived-in living room
+            else Window(4, 6.4f, 2f, 2.4f);
             // a staircase climbing the back wall, with a banister
             for (int i = 0; i < 9; i++)
             {

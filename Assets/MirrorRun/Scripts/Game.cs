@@ -51,6 +51,9 @@ namespace MirrorRun
 
         string[] interLines; float interT; int interIdx;
         float endA1, endA2, endA3, resultsA;
+        float endCard, endWalk, endHands, creditsA, bars;
+        GUIStyle sSerif, sSerifBig;
+        Texture2D[] minaWalk, eliWalk; Texture2D minaIdle, eliIdle;
 
         GUIStyle sBig, sMid, sSmall, sHud;
         Texture2D white;
@@ -120,7 +123,8 @@ namespace MirrorRun
             foreach (var lv in Levels.All) totalShards += new Sim(lv).top.shardCount + new Sim(lv).bot.shardCount;
             bestTime = PlayerPrefs.GetFloat("mr_best", 0);
 
-            if (TourRequested) StartCoroutine(TourSeq());
+            if (CineRequested) StartCoroutine(CineTour());
+            else if (TourRequested) StartCoroutine(TourSeq());
             else StartCoroutine(PrologueSeq());
         }
 
@@ -239,7 +243,7 @@ namespace MirrorRun
             IEnumerator Lightning(float power)
             {
                 flash = 0.5f * power; flashCol = new Color(0.85f, 0.9f, 1f);
-                Bolt(new Vector3(4f - half + Random.Range(-0.6f, 0.6f), 8.2f), new Vector3(4f - half + Random.Range(-0.8f, 0.8f), 5.4f), 0.35f, false);
+                Bolt(new Vector3(4f - half + Random.Range(-0.4f, 0.4f), 3.75f), new Vector3(4f - half + Random.Range(-0.5f, 0.5f), 2.3f), 0.35f, false);
                 yield return Wait(Random.Range(0.12f, 0.3f));
                 Sfx(Synth.Thunder, 0.5f * power, Random.Range(0.85f, 1.05f));
             }
@@ -281,7 +285,7 @@ namespace MirrorRun
                 flash = 1f; flashCol = Color.white; shake = 0.9f; bloomBoost = 2.5f;
                 if (post) post.aberration = 0.12f;
                 Sfx(Synth.Thunder, 1f, 0.7f); Sfx(Synth.Rift, 0.9f, 0.6f); Sfx(Synth.Death, 0.6f, 0.5f);
-                Bolt(new Vector3(4f - half, 9f), new Vector3(sim.eli.p.x - half, 1.2f), 0.6f, false);
+                Bolt(new Vector3(4f - half, 3.75f), new Vector3(sim.eli.p.x - half, 1.2f), 0.6f, false);
                 var cgo = new GameObject("Crack"); cgo.transform.SetParent(root, false);
                 crackLR = cgo.AddComponent<LineRenderer>();
                 crackLR.sharedMaterial = Art.AddMat; crackLR.sortingOrder = 41; crackLR.useWorldSpace = true; crackLR.widthMultiplier = 0.09f;
@@ -352,7 +356,7 @@ namespace MirrorRun
             flash = 1f; flashCol = Color.white;
             camOverride = false; cine = false;
             deaths = 0; levelDeaths = 0; runTime = 0; timing = false; shardsGot.Clear();
-            endA1 = endA2 = endA3 = resultsA = 0; interIdx = 0;
+            endA1 = endA2 = endA3 = resultsA = 0; endCard = endWalk = endHands = creditsA = 0; interIdx = 0;
             LoadLevel(0);
             FitCamera(); camSize = baseSize; camPos = Vector2.zero; cam.orthographicSize = camSize;
             split = 1; fade = 0;
@@ -544,7 +548,7 @@ namespace MirrorRun
             st = St.Intro;
             FitCamera(); cam.orthographicSize = camSize = baseSize; camPos = Vector2.zero;
             deaths = 0; levelDeaths = 0; runTime = 0; timing = false; shardsGot.Clear();
-            endA1 = endA2 = endA3 = resultsA = 0; interIdx = 0;
+            endA1 = endA2 = endA3 = resultsA = 0; endCard = endWalk = endHands = creditsA = 0; interIdx = 0;
             LoadLevel(0);
             Vector2 ms = sim.mina.p, es = sim.eli.p;
             sim.mina.p.x = LW / 2f - 0.28f; sim.eli.p.x = LW / 2f + 0.28f; sim.mina.face = 1; sim.eli.face = -1;
@@ -700,10 +704,16 @@ namespace MirrorRun
                 topV.blend = botV.blend = k;
                 yield return null;
             }
+            // the end card: one world, one horizon. They walk in from either side and take hands.
+            yield return FadeVal(v => endCard = v, 1.6f);
+            for (float t = 0; t < 4f; t += Time.deltaTime) { endWalk = Mathf.SmoothStep(0, 1, t / 4f); yield return null; }
+            endWalk = 1;
+            Sfx(Synth.Lantern, 0.9f, 1f); endHands = 1f;
+            yield return Wait(0.8f);
             yield return SayAndWait("end1");
-            StartCoroutine(FadeVal(v => endA1 = v, 1.0f));
+            StartCoroutine(FadeVal(v => endA1 = v, 1.2f));
             yield return SayAndWait("end2");
-            StartCoroutine(FadeVal(v => endA2 = v, 1.0f));
+            StartCoroutine(FadeVal(v => endA2 = v, 1.2f));
             yield return SayAndWait("end3");
             yield return SayAndWait("end4");
             yield return Wait(1.2f);
@@ -713,6 +723,8 @@ namespace MirrorRun
                 yield return SayAndWait("secret");
                 yield return Wait(1.5f);
             }
+            yield return FadeVal(v => creditsA = v, 1.5f);
+            yield return Wait(3.5f);
             if (bestTime <= 0 || finalTime < bestTime) { bestTime = finalTime; PlayerPrefs.SetFloat("mr_best", bestTime); PlayerPrefs.Save(); }
             st = St.Results;
             for (float t = 0; t < 1f; t += Time.deltaTime) { resultsA = t; yield return null; }
@@ -980,7 +992,7 @@ namespace MirrorRun
                 post.blend = topV ? topV.blend : 0;
                 bloomBoost = Mathf.MoveTowards(bloomBoost, 0, Time.unscaledDeltaTime * 1.5f);
                 post.intensity = (L != null && L.storm ? 0.7f : 0.55f) + bloomBoost;
-                post.aberration = Mathf.Lerp(post.aberration, 0.012f, Time.unscaledDeltaTime * 1.8f);
+                post.aberration = Mathf.Lerp(post.aberration, 0.002f, Time.unscaledDeltaTime * 1.8f);
                 // the cold open happens at night: dark and cold, until the lightning
                 float expT = cine ? 0.5f + flash * 0.9f : 0.95f;
                 post.exposure = Mathf.Lerp(post.exposure, expT, Time.unscaledDeltaTime * (flash > 0.3f ? 20f : 3f));
@@ -1180,7 +1192,12 @@ namespace MirrorRun
             sHud = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft, fontSize = Mathf.RoundToInt(Screen.height / 46f), fontStyle = FontStyle.Bold };
             foreach (var s in new[] { sBig, sMid, sSmall, sHud }) s.wordWrap = false;
             sMid.richText = true;
+            var serif = Font.CreateDynamicFontFromOSFont(new[] { "Georgia", "Palatino Linotype", "Times New Roman" }, 32);
+            sSerif = new GUIStyle(sMid) { font = serif, fontStyle = FontStyle.Italic, fontSize = Mathf.RoundToInt(Screen.height / 20f) };
+            sSerifBig = new GUIStyle(sBig) { font = serif, fontStyle = FontStyle.Normal, fontSize = Mathf.RoundToInt(Screen.height / 9f) };
+            sHudC = new GUIStyle(sHud) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(Screen.height / 34f) };
         }
+        GUIStyle sHudC;
 
         void Label(Rect r, string text, GUIStyle s, Color c, bool shadow = true)
         {
@@ -1204,9 +1221,10 @@ namespace MirrorRun
             bool black = prologue || interLines != null || st == St.Ending;
             Color c = subLine.eli ? new Color(0.62f, 0.9f, 1f) : new Color(1f, 0.85f, 0.6f);
             float y = black ? H * 0.82f : (subLine.eli ? H * 0.70f : H * 0.24f);
-            if (st == St.Ending) y = H * 0.84f;
+            bool inBar = bars > 0.5f;
+            if (inBar) y = H * 0.905f;   // cinematic: subtitles live in the bottom letterbox bar
             float w = Mathf.Min(W * 0.8f, sMid.CalcSize(new GUIContent(subLine.text)).x + 60);
-            Fill(new Rect(W / 2 - w / 2, y - 6, w, H * 0.085f), new Color(0, 0, 0, 0.45f * subA));
+            if (!inBar) Fill(new Rect(W / 2 - w / 2, y - 6, w, H * 0.085f), new Color(0, 0, 0, 0.45f * subA));
             var name = new GUIStyle(sSmall) { fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(Screen.height / 52f) };
             Label(new Rect(0, y - H * 0.005f, W, H * 0.03f), subLine.eli ? "ELI" : "MINA", name, Art.A(c, subA * 0.8f), false);
             // typewriter: the unrevealed part is drawn invisible so the line never shifts
@@ -1297,6 +1315,122 @@ namespace MirrorRun
             Label(new Rect(0, H * 0.04f, W, H * 0.05f), "press ENTER to skip", sSmall, new Color(1, 1, 1, 0.25f * a), false);
         }
 
+        // ------------------------------------------------------------------ ending: the end card
+        Texture2D endSky;
+        static Texture2D MakeSky()
+        {
+            var t = new Texture2D(1, 256, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            Color ground = new Color(0.07f, 0.05f, 0.1f), dawn = new Color(1f, 0.72f, 0.48f), dusk = new Color(0.42f, 0.24f, 0.5f), night = new Color(0.05f, 0.04f, 0.13f);
+            for (int y = 0; y < 256; y++)
+            {
+                float v = y / 255f;   // 0 = bottom of the screen
+                Color c = v < 0.3f ? Color.Lerp(ground, Color.Lerp(ground, dawn, 0.25f), v / 0.3f)
+                        : v < 0.32f ? dawn
+                        : v < 0.6f ? Color.Lerp(dawn, dusk, (v - 0.32f) / 0.28f)
+                        : Color.Lerp(dusk, night, (v - 0.6f) / 0.4f);
+                t.SetPixel(0, y, c);
+            }
+            t.Apply();
+            return t;
+        }
+
+        void LoadEndArt()
+        {
+            if (minaWalk != null) return;
+            minaWalk = new Texture2D[8]; eliWalk = new Texture2D[8];
+            for (int i = 0; i < 8; i++)
+            {
+                minaWalk[i] = Resources.Load<Texture2D>("Sprites/Mina/walk" + i);
+                eliWalk[i] = Resources.Load<Texture2D>("Sprites/Eli/walk" + i);
+            }
+            minaIdle = Resources.Load<Texture2D>("Sprites/Mina/idle"); eliIdle = Resources.Load<Texture2D>("Sprites/Eli/idle");
+        }
+
+        static void DrawKidTex(Texture2D tex, float cx, float footY, float h, bool flip, Color c, bool reflect = false)
+        {
+            if (tex == null || c.a <= 0.001f) return;
+            float w = h * tex.width / tex.height;
+            var o = GUI.color; GUI.color = c;
+            if (!reflect) GUI.DrawTextureWithTexCoords(new Rect(cx - w / 2, footY - h, w, h), tex, flip ? new Rect(1, 0, -1, 1) : new Rect(0, 0, 1, 1));
+            else GUI.DrawTextureWithTexCoords(new Rect(cx - w / 2, footY, w, h), tex, flip ? new Rect(1, 1, -1, -1) : new Rect(0, 1, 1, -1));
+            GUI.color = o;
+        }
+
+        void DrawEndCard(float W, float H)
+        {
+            LoadEndArt();
+            if (endSky == null) endSky = MakeSky();
+            float a = endCard, horizon = H * 0.68f;
+            var old = GUI.color;
+            GUI.color = new Color(1, 1, 1, a); GUI.DrawTexture(new Rect(0, 0, W, H), endSky); GUI.color = old;
+            // stars, twinkling
+            var rnd = new System.Random(7);
+            for (int i = 0; i < 90; i++)
+            {
+                float sx = (float)rnd.NextDouble() * W, sy = (float)rnd.NextDouble() * horizon * 0.75f;
+                float tw = 0.35f + 0.65f * Mathf.Abs(Mathf.Sin(Time.time * (0.6f + (float)rnd.NextDouble() * 1.5f) + i));
+                float s = 1 + (float)rnd.NextDouble() * 2f;
+                Fill(new Rect(sx, sy, s, s), new Color(1, 0.95f, 0.9f, a * tw * (1 - sy / horizon) * 0.9f));
+            }
+            // the sun coming up where the two worlds met
+            DrawSprite(new Rect(W / 2 - H * 0.6f, horizon - H * 0.45f, H * 1.2f, H * 0.9f), Art.Glow, new Color(1f, 0.78f, 0.55f, a * 0.55f));
+            Fill(new Rect(0, horizon, W, Mathf.Max(1, H / 540f)), new Color(1f, 0.9f, 0.75f, a * 0.7f));
+
+            // the two of them walk in from either side and meet in the middle
+            float h = H * 0.25f, foot = horizon + H * 0.055f;
+            float k = endWalk;
+            float mx = Mathf.Lerp(W * 0.1f, W / 2 - h * 0.33f, k), ex = Mathf.Lerp(W * 0.9f, W / 2 + h * 0.33f, k);
+            int f = Mathf.FloorToInt(Time.time * 9f) % 8;
+            var mt = k < 1 ? minaWalk[f] : minaIdle; var et = k < 1 ? eliWalk[(f + 4) % 8] : eliIdle;
+            Color kc = new Color(1, 1, 1, a), rc = new Color(0.85f, 0.75f, 1f, a * 0.22f);
+            DrawKidTex(mt, mx, foot, h, false, rc, true);
+            DrawKidTex(et, ex, foot, h, k < 1, rc, true);   // side by side, both facing the sunrise road ahead: siblings, hand in hand
+            DrawKidTex(mt, mx, foot, h, false, kc);
+            DrawKidTex(et, ex, foot, h, k < 1, kc);
+            // where their hands meet
+            if (endHands > 0)
+            {
+                float p = 0.85f + 0.15f * Mathf.Sin(Time.time * 2.2f);
+                DrawSprite(new Rect(W / 2 - h * 0.35f * p, foot - h * 0.5f - h * 0.35f * p, h * 0.7f * p, h * 0.7f * p), Art.Glow, new Color(1f, 0.93f, 0.8f, a * endHands * 0.75f));
+            }
+
+            // the last lines, then the title
+            float la = 1 - creditsA;
+            Color ink = new Color(1f, 0.94f, 0.86f);
+            Label(new Rect(0, H * 0.15f, W, H * 0.08f), "I didn't let go.", sSerif, Art.A(ink, endA1 * la), true);
+            Label(new Rect(0, H * 0.23f, W, H * 0.08f), "I just moved the other way.", sSerif, Art.A(ink, endA2 * la), true);
+            Label(new Rect(0, H * 0.33f, W, H * 0.06f), "Two pairs of shoes by the front door. Both of them dry.", sSmall, Art.A(ink, endA3 * la * 0.85f), true);
+            if (creditsA > 0)
+            {
+                float ty = Mathf.Lerp(H * 0.2f, H * 0.13f, resultsA);
+                Label(new Rect(0, ty - H * 0.07f, W, H * 0.14f), "MIRROR RUN", sSerifBig, Art.A(ink, creditsA), true);
+                Label(new Rect(0, ty + H * 0.06f, W, H * 0.05f), "thank you for playing", sSerif, Art.A(ink, creditsA * 0.8f * Mathf.Clamp01(1 - resultsA * 4f)), true);
+            }
+        }
+
+        void DrawResults(float W, float H)
+        {
+            float a = resultsA;
+            float pw = Mathf.Min(W * 0.62f, H * 1.1f), ph = H * 0.24f;
+            Rect p = new Rect(W / 2 - pw / 2, H * 0.21f, pw, ph);
+            Fill(p, new Color(0.04f, 0.03f, 0.08f, 0.6f * a));
+            Fill(new Rect(p.x, p.y, pw, 2), new Color(1f, 0.82f, 0.55f, 0.8f * a));
+            Fill(new Rect(p.x, p.yMax - 2, pw, 2), new Color(0.7f, 0.6f, 1f, 0.8f * a));
+            Label(new Rect(p.x, p.y + ph * 0.06f, pw, ph * 0.18f), "TOGETHER AGAIN", sHudC, new Color(1f, 0.85f, 0.6f, a), false);
+            string[] k = { "TIME", "FALLS", "MEMORIES" };
+            string[] v = { Time2(finalTime), deaths.ToString(), shardsGot.Count + " / " + totalShards };
+            for (int i = 0; i < 3; i++)
+            {
+                float cx = p.x + pw * (i + 0.5f) / 3f;
+                Label(new Rect(cx - pw / 6, p.y + ph * 0.3f, pw / 3, ph * 0.14f), k[i], sSmall, new Color(1, 1, 1, 0.55f * a), false);
+                Label(new Rect(cx - pw / 6, p.y + ph * 0.44f, pw / 3, ph * 0.24f), v[i], sMid, new Color(1, 1, 1, a), false);
+            }
+            string best = "best  " + Time2(bestTime) + (shardsGot.Count < totalShards ? "      ·      find every memory to see what they kept" : "");
+            Label(new Rect(p.x, p.y + ph * 0.74f, pw, ph * 0.18f), best, sSmall, new Color(0.85f, 0.8f, 1f, 0.8f * a), false);
+            float blink = 0.6f + 0.4f * Mathf.Sin(Time.time * 2.5f);
+            Label(new Rect(0, H * 0.93f, W, H * 0.05f), "R   play again          ESC   quit", sSmall, new Color(1, 1, 1, a * blink), true);
+        }
+
         static string Time2(float t) => string.Format("{0}:{1:00}.{2:0}", (int)(t / 60), (int)(t % 60), (int)(t * 10 % 10));
 
         void OnGUI()
@@ -1348,9 +1482,9 @@ namespace MirrorRun
                 GUIUtility.ScaleAroundPivot(new Vector2(1, -1), new Vector2(W / 2, mid));
                 Label(new Rect(0, mid - H * 0.40f, W, H * 0.14f), "MIRROR RUN", sBig, new Color(0.45f, 0.85f, 1f, titleA * 0.35f), false);
                 GUI.matrix = m;
-                Label(new Rect(0, mid - H * 0.265f, W, H * 0.05f), "two worlds  ·  one pair of hands", sSmall, new Color(1f, 0.9f, 0.78f, titleA * 0.9f));
+                Label(new Rect(0, mid - H * 0.27f, W, H * 0.06f), "two worlds  ·  one pair of hands", sSerif, new Color(1f, 0.93f, 0.82f, titleA * 0.95f));
                 float blink = 0.55f + 0.45f * Mathf.Sin(Time.time * 3);
-                Label(new Rect(0, H * 0.925f, W, H * 0.05f), "press any key", sSmall, new Color(0.75f, 0.9f, 1f, titleA * blink));
+                Label(new Rect(0, H * 0.925f, W, H * 0.05f), "press any key to begin", sSmall, new Color(0.85f, 0.92f, 1f, titleA * blink));
             }
 
             // Intro curtains (the world splits open)
@@ -1362,7 +1496,6 @@ namespace MirrorRun
             }
 
             if (prologue) DrawPrologue(W, H);
-            if (cine) Label(new Rect(0, H * 0.94f, W, H * 0.04f), "ENTER  skip", sSmall, new Color(1, 1, 1, 0.3f), false);
 
             Fill(new Rect(0, 0, W, H), new Color(0, 0, 0, fade));
             Fill(new Rect(0, 0, W, H), new Color(flashCol.r, flashCol.g, flashCol.b, flash * 0.85f));
@@ -1387,25 +1520,16 @@ namespace MirrorRun
                 if (interT > 1.6f) Label(new Rect(0, H * 0.88f, W, H * 0.05f), "press any key", sSmall, new Color(1, 1, 1, 0.3f * a), false);
             }
 
-            // Ending
-            if (st == St.Ending || st == St.Results)
-            {
-                Color ink = new Color(0.25f, 0.15f, 0.25f, 1);
-                Label(new Rect(0, H * 0.14f, W, H * 0.08f), "I didn't let go.", sMid, Art.A(ink, endA1 * (1 - resultsA * 0.7f)), false);
-                Label(new Rect(0, H * 0.22f, W, H * 0.08f), "I just moved the other way.", sMid, Art.A(ink, endA2 * (1 - resultsA * 0.7f)), false);
-                Label(new Rect(0, H * 0.74f, W, H * 0.06f), "Two pairs of shoes by the front door. Both of them dry.", sSmall, Art.A(ink, endA3 * (1 - resultsA * 0.7f)), false);
-            }
-            if (st == St.Results)
-            {
-                Fill(new Rect(0, 0, W, H), new Color(0.05f, 0.03f, 0.08f, resultsA * 0.75f));
-                Color c = new Color(1, 1, 1, resultsA);
-                Label(new Rect(0, H * 0.3f, W, H * 0.1f), "TOGETHER AGAIN", sMid, c);
-                Label(new Rect(0, H * 0.42f, W, H * 0.06f), "time  " + Time2(finalTime) + "      falls  " + deaths + "      memories  " + shardsGot.Count + " / " + totalShards, sSmall, c);
-                Label(new Rect(0, H * 0.48f, W, H * 0.06f), "best  " + Time2(bestTime), sSmall, Art.A(Pal.MinaAccent, resultsA));
-                if (shardsGot.Count < totalShards)
-                    Label(new Rect(0, H * 0.56f, W, H * 0.06f), "find every memory to see what they kept", sSmall, Art.A(Pal.EliAccent, resultsA * 0.8f));
-                Label(new Rect(0, H * 0.72f, W, H * 0.06f), "R  play again        ESC  quit", sSmall, new Color(1, 1, 1, resultsA * 0.6f));
-            }
+            // Ending: the end card, then the results
+            if ((st == St.Ending || st == St.Results) && endCard > 0.001f) DrawEndCard(W, H);
+
+            // cinematic letterbox for the opening and the ending; it slides away when play begins
+            if (Event.current.type == EventType.Repaint)
+                bars = Mathf.MoveTowards(bars, (cine || st == St.Ending) ? 1 : 0, Time.unscaledDeltaTime * 1.4f);
+            float bh = H * 0.1f * Mathf.SmoothStep(0, 1, bars);
+            if (bh > 0.5f) { Fill(new Rect(0, 0, W, bh), Color.black); Fill(new Rect(0, H - bh, W, bh + 1), Color.black); }
+            if (cine) Label(new Rect(W - 260, bh * 0.5f - 15, 240, 30), "ENTER  skip", sSmall, new Color(1, 1, 1, 0.35f * bars), false);
+            if (st == St.Results) DrawResults(W, H);
 
             DrawExtrasHUD(W, H);
             DrawSubtitle(W, H);
