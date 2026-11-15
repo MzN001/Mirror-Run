@@ -177,6 +177,59 @@ namespace MirrorRun
         // screenshot of each into a "shots" folder next to the game. No input needed.
         public static bool TourRequested => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mrtour") >= 0;
 
+        // Launch with -mrvideo: records the opening, a bit of play and the ending as 30 fps JPG frames
+        // into vid/<segment>/ next to the game, for cutting a trailer. Game time is locked to the frames.
+        public static bool VideoRequested => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mrvideo") >= 0;
+        string vidSeg; int vidFrame;
+        System.Collections.IEnumerator VideoCapture()
+        {
+            var eof = new WaitForEndOfFrame();
+            while (true)
+            {
+                yield return eof;
+                if (vidSeg == null) continue;
+                var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                string dir = System.IO.Path.Combine(Application.dataPath, "..", "vid", vidSeg);
+                System.IO.Directory.CreateDirectory(dir);
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, $"f{vidFrame++:00000}.jpg"), tex.EncodeToJPG(90));
+                Destroy(tex);
+            }
+        }
+        System.Collections.IEnumerator VideoSeq()
+        {
+            Time.captureFramerate = 30;
+            StartCoroutine(VideoCapture());
+            // 1. the opening: tug of war, the strike, the split, the title
+            vidSeg = "a_opening"; vidFrame = 0;
+            StartCoroutine(PrologueSeq());
+            while (st == St.Intro) yield return null;
+            for (int i = 0; i < 75; i++) yield return null;
+            // 2. play: level 1 on autopilot, both siblings moving at once
+            vidSeg = null; yield return null;
+            st = St.Play; titleA = 0; split = 1; fade = 0; cine = false; camOverride = false;
+            LoadLevel(0); timing = false;
+            vidSeg = "b_play"; vidFrame = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                autoMove = 1; autoJumpHeld = (i % 26) < 12; autoJump = (i % 26) == 0 && i > 20;
+                yield return null;
+            }
+            autoMove = 0; autoJump = autoJumpHeld = false;
+            // 3. the ending: the worlds merge, they walk in and hug
+            vidSeg = null; yield return null;
+            int fi = System.Array.FindIndex(Levels.All, l => l.final);
+            st = St.Play; LoadLevel(fi); timing = false;
+            PlaceAt(sim.mina, sim.top, sim.top.W - 4); PlaceAt(sim.eli, sim.bot, sim.bot.W - 4);
+            for (int i = 0; i < 20; i++) yield return null;
+            vidSeg = "c_ending"; vidFrame = 0;
+            StartCoroutine(EndingSeq());
+            for (int i = 0; i < 30 * 70 && !(st == St.Results && resultsA >= 1); i++) yield return null;
+            for (int i = 0; i < 45; i++) yield return null;
+            vidSeg = null; yield return null;
+            System.IO.File.WriteAllText(System.IO.Path.Combine(Application.dataPath, "..", "vid", "done.txt"), "ok");
+            Application.Quit();
+        }
+
         public static bool CineRequested => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mrcine") >= 0;
 
         // Launch with -mrcine: records the opening and the ending as a series of shots.

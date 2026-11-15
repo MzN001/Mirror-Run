@@ -124,7 +124,8 @@ namespace MirrorRun
             foreach (var lv in Levels.All) totalShards += new Sim(lv).top.shardCount + new Sim(lv).bot.shardCount;
             bestTime = PlayerPrefs.GetFloat("mr_best", 0);
 
-            if (CineRequested) StartCoroutine(CineTour());
+            if (VideoRequested) StartCoroutine(VideoSeq());
+            else if (CineRequested) StartCoroutine(CineTour());
             else if (TourRequested) StartCoroutine(TourSeq());
             else StartCoroutine(PrologueSeq());
         }
@@ -797,11 +798,12 @@ namespace MirrorRun
         }
 
         // ------------------------------------------------------------------ input
-        static bool Left() => Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A) || Input.GetAxisRaw("Horizontal") < -0.4f;
-        static bool Right() => Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) || Input.GetAxisRaw("Horizontal") > 0.4f;
+        public static int autoMove; public static bool autoJump, autoJumpHeld;   // video autopilot
+        static bool Left() => autoMove < 0 || Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A) || Input.GetAxisRaw("Horizontal") < -0.4f;
+        static bool Right() => autoMove > 0 || Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) || Input.GetAxisRaw("Horizontal") > 0.4f;
         static bool DashDown() => Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift) || Input.GetKeyDown(KeyCode.X) || Input.GetKeyDown(KeyCode.K) || Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.JoystickButton2);
-        static bool JumpDown() => Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.Z) || Input.GetKeyDown(KeyCode.JoystickButton0);
-        static bool JumpHeld() => Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.Z) || Input.GetKey(KeyCode.JoystickButton0);
+        static bool JumpDown() => autoJump || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.Z) || Input.GetKeyDown(KeyCode.JoystickButton0);
+        static bool JumpHeld() => autoJumpHeld || Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.Z) || Input.GetKey(KeyCode.JoystickButton0);
         static bool AnyPress() => Input.anyKeyDown;
 
         // ------------------------------------------------------------------ frame
