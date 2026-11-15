@@ -121,12 +121,12 @@ namespace MirrorRun
         {
             // 1. FRONT DOOR: they move in opposite directions. A wall holds one still.
             var m1 = new Map(40, 9).Floor().Pit(21, 23)
-                .Put(2, 1, 'P').Box(10, 1, 11, 1).Box(17, 1, 18, 2).Box(26, 2, 29, 2).Put(27, 4, '&').Put(37, 1, 'E');
+                .Put(2, 1, 'P').Box(10, 1, 11, 1).Box(13, 1, 14, 1, '^').Box(17, 1, 18, 2).Box(26, 2, 29, 2).Put(27, 4, '&').Put(37, 1, 'E');
             var e1 = m1.Mirror().Put(12, 4, '.').Put(2, 1, '.').Box(5, 1, 5, 2).Put(6, 1, 'E');
             var L1 = Make("THE FRONT DOOR", "door", m1, e1);
             L1.memory = new[] { "Racing up the stairs at bedtime.", "She always let him win." }; L1.memScene = "mem_stairs";
-            L1.hint = "← →  or  A D   -   one pair of hands, two worlds";
-            L1.tips = new[] { (9, 1, "SPACE  to jump"), (20, 1, "jump the gap!"), (33, 1, "Eli waits at his door. Keep going →") };
+            L1.hint = "Move with  [← →]  or  [A D]  -  Mina and Eli move together, in opposite directions";
+            L1.tips = new[] { (7, 1, "[SPACE]  jump over the box"), (12, 1, "SPIKES!  [SPACE] jump over them"), (20, 1, "run, then [SPACE] to jump the gap"), (33, 1, "Eli waits at his door - keep going →") };
 
             // 2. STAIRS: a stairwell climbed with wall jumps. Mina climbs up, Eli climbs down.
             var m2 = new Map(36, 12).Floor()
@@ -135,9 +135,9 @@ namespace MirrorRun
                 .Put(15, 7, '&').Put(33, 9, 'E');
             var e2 = m2.Mirror().Put(20, 7, '.');
             var L2 = Make("THE RACE UPSTAIRS", "stairs", m2, e2);
-            L2.hint = "Hold toward a wall to slide  -  jump to kick off it";
-            L2.tips = new[] { (11, 1, "hold → into the wall, then SPACE to kick off it") };
-            L2.help = "TIP: in the stairwell, hold → into the wall, jump, then hold → again. Bounce up between the walls.";
+            L2.hint = "WALL JUMP:  jump at a wall, hold toward it, then press [SPACE] to leap off";
+            L2.tips = new[] { (6, 1, "[SPACE]  hop up the steps"), (11, 1, "go under the wall, into the stairwell →") };
+            L2.help = "STUCK?  In the stairwell: jump at a wall and hold toward it, press [SPACE] to leap to the other wall, hold toward that one, [SPACE] again. Zig-zag up.";
             L2.memory = new[] { "A birthday cake on the kitchen table.", "Two candles. Only one was blown out." }; L2.memScene = "mem2";
 
             // 3. KITCHEN: the dash. Jump, then dash over the knives; chain dashes over the sink.
@@ -150,9 +150,9 @@ namespace MirrorRun
             var e3 = m3.Mirror().Put(37, 4, '.');
             var L3 = Make("MUM'S KITCHEN", "kitchen", m3, e3);
             L3.memory = new[] { "Two hands drawn on a foggy window.", "One from each side." }; L3.memScene = "mem4";   // leads into the final level
-            L3.hint = "SHIFT / X  to dash   -   jump, then dash";
-            L3.tips = new[] { (12, 1, "SPACE, then SHIFT in the air"), (22, 1, "SHIFT  dash smashes crates"), (26, 1, "jump, dash, touch the crystal, dash again") };
-            L3.help = "TIP: jump first, then dash at the top of the jump. Touch the green crystal to dash again.";
+            L3.hint = "DASH:  press [SHIFT] or [X] - it works in the air too";
+            L3.tips = new[] { (12, 1, "[SPACE] jump, then [SHIFT] in the air to dash over the knives"), (21, 1, "[SHIFT]  dash into the crates to smash them"), (26, 1, "jump, [SHIFT] dash, touch the crystal, [SHIFT] dash again") };
+            L3.help = "STUCK?  Jump first, then dash at the top of the jump. Touching the green crystal gives you another dash.";
 
             // 4. HALLWAY: a lever in one world opens a gate in the other.
             var m4 = new Map(44, 9).Floor()
@@ -229,8 +229,8 @@ namespace MirrorRun
             var e8 = m8.Mirror().Put(28, 5, '.');
             var L8 = Make("THE OTHER SIDE", "crack", m8, e8);
             L8.final = true;
-            L8.hint = ""; L8.talk = "L8";
-            L8.tips = new[] { (12, 1, "touch the light: now you move TOGETHER") };
+            L8.hint = "Touch the glowing light - then you both move the SAME way"; L8.talk = "L8";
+            L8.tips = new[] { (6, 1, "[SPACE]  jump the spikes"), (12, 1, "touch the light: now you move TOGETHER") };
 
             // four levels: the front door, the stairs, the kitchen, and the other side (the ending)
             return new[] { L1, L2, L3, L8 };

@@ -246,6 +246,42 @@ namespace MirrorRun
         void DrawExtrasHUD(float W, float H)
         {
             if (!(st == St.Play || st == St.Win || st == St.Dead) || L == null) return;
+
+            // controls bar (top left, under the level name): only the moves learned so far
+            {
+                string keys = "[← →] move     [SPACE] jump";
+                if (li >= 1) keys += "     wall + [SPACE] wall jump";
+                if (li >= 2) keys += "     [SHIFT] dash";
+                keys += "     [R] restart";
+                var ks = new GUIStyle(sSmall) { alignment = TextAnchor.MiddleLeft, fontSize = Mathf.RoundToInt(H / 50f) };
+                float kw = ks.CalcSize(new GUIContent(keys)).x + 28;
+                Fill(new Rect(12, 16 + H * 0.045f, kw, H * 0.045f), new Color(0.04f, 0.03f, 0.08f, 0.55f));
+                Label(new Rect(26, 16 + H * 0.045f, kw, H * 0.045f), keys, ks, new Color(1f, 0.94f, 0.86f, 0.9f), false);
+            }
+
+            // wall-jump coach (the stairwell level): reads what Mina is doing and says the next step
+            if (L.scene == "stairs" && sim != null && st == St.Play && sim.mina.p.y < 9f)
+            {
+                var m = sim.mina; string coach = null;
+                bool inShaft = m.p.x > 12.5f && m.p.x < 18f;
+                if (!m.grounded && m.wall != 0)
+                    coach = "[SPACE]  NOW!  leap off the wall " + (m.wall > 0 ? "←" : "→");
+                else if (!m.grounded && inShaft && m.wallLock > -0.4f)
+                    coach = "hold " + (m.face > 0 ? "→" : "←") + "  toward the other wall";
+                else if (m.grounded && inShaft)
+                    coach = "[SPACE]  jump at a wall and hold toward it";
+                if (coach != null)
+                {
+                    Vector3 sp = cam.WorldToScreenPoint(minaV.CenterWorld + Vector3.up * 1.4f);
+                    var cs = new GUIStyle(sSmall) { fontStyle = FontStyle.Bold };
+                    var sz = cs.CalcSize(new GUIContent(coach));
+                    float pulse = 0.85f + 0.15f * Mathf.Sin(Time.time * 8f);
+                    Rect box = new Rect(Mathf.Clamp(sp.x - sz.x / 2 - 16, 8, W - sz.x - 40), H - sp.y - sz.y - 12, sz.x + 32, sz.y + 12);
+                    Fill(box, new Color(0.06f, 0.04f, 0.1f, 0.8f));
+                    Fill(new Rect(box.x, box.yMax - 3, box.width, 3), new Color(1f, 0.82f, 0.4f, pulse));
+                    Label(box, coach, cs, new Color(1f, 0.95f, 0.8f, pulse), false);
+                }
+            }
             // motes counter and the combo pop
             var rs = new GUIStyle(sHud) { alignment = TextAnchor.UpperCenter };
             Color hc = L.scene == "crack" ? new Color(1f, 0.92f, 0.88f, 0.85f) : new Color(0.25f, 0.12f, 0.08f, 0.8f);
