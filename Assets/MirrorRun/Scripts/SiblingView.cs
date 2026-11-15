@@ -23,7 +23,7 @@ namespace MirrorRun
         Vector2 handLocal = new Vector2(0.28f, 0.4f);
 
         static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
-        const float SpriteH = 2.2f;   // world units for the full 96x128 pose image
+        const float SpriteH = 1.3f;   // matches the collision box (0.9 tall) so heads never sink into ceilings   // world units for the full 96x128 pose image
 
         public static SiblingView Create(Transform worldRoot, Body b, bool eli)
         {
