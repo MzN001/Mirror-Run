@@ -34,3 +34,9 @@ Desktop.ini
 *.unitypackage
 *.app
 crashlytics-build.properties
+
+# Local screenshots (kept off GitHub)
+/Screenshots/
+
+# Local voice generator (Piper)
+/Tools/
