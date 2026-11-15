@@ -52,6 +52,7 @@ namespace MirrorRun
         string[] interLines; float interT; int interIdx;
         float endA1, endA2, endA3, resultsA;
         float endCard, endWalk, endHands, creditsA, bars;
+        int endHug = -1; Texture2D[] hugTex;
         GUIStyle sSerif, sSerifBig;
         Texture2D[] minaWalk, eliWalk; Texture2D minaIdle, eliIdle;
 
@@ -356,7 +357,7 @@ namespace MirrorRun
             flash = 1f; flashCol = Color.white;
             camOverride = false; cine = false;
             deaths = 0; levelDeaths = 0; runTime = 0; timing = false; shardsGot.Clear();
-            endA1 = endA2 = endA3 = resultsA = 0; endCard = endWalk = endHands = creditsA = 0; interIdx = 0;
+            endA1 = endA2 = endA3 = resultsA = 0; endCard = endWalk = endHands = creditsA = 0; endHug = -1; interIdx = 0;
             LoadLevel(0);
             FitCamera(); camSize = baseSize; camPos = Vector2.zero; cam.orthographicSize = camSize;
             split = 1; fade = 0;
@@ -548,7 +549,7 @@ namespace MirrorRun
             st = St.Intro;
             FitCamera(); cam.orthographicSize = camSize = baseSize; camPos = Vector2.zero;
             deaths = 0; levelDeaths = 0; runTime = 0; timing = false; shardsGot.Clear();
-            endA1 = endA2 = endA3 = resultsA = 0; endCard = endWalk = endHands = creditsA = 0; interIdx = 0;
+            endA1 = endA2 = endA3 = resultsA = 0; endCard = endWalk = endHands = creditsA = 0; endHug = -1; interIdx = 0;
             LoadLevel(0);
             Vector2 ms = sim.mina.p, es = sim.eli.p;
             sim.mina.p.x = LW / 2f - 0.28f; sim.eli.p.x = LW / 2f + 0.28f; sim.mina.face = 1; sim.eli.face = -1;
@@ -708,8 +709,17 @@ namespace MirrorRun
             yield return FadeVal(v => endCard = v, 1.6f);
             for (float t = 0; t < 4f; t += Time.deltaTime) { endWalk = Mathf.SmoothStep(0, 1, t / 4f); yield return null; }
             endWalk = 1;
-            Sfx(Synth.Lantern, 0.9f, 1f); endHands = 1f;
-            yield return Wait(0.8f);
+            // the reunion: notice, step closer, reach, and hold on
+            float[] beat = { 0.9f, 0.8f, 0.55f, 0.5f, 0.45f, 0.35f, 0.35f, 0.55f };
+            for (int i = 0; i < beat.Length; i++)
+            {
+                endHug = i;
+                if (i == 1) Sfx(Synth.Pulse, 0.6f, 1.3f);
+                if (i == 5) { Sfx(Synth.Lantern, 0.9f, 1f); StartCoroutine(FadeVal(v => endHands = v, 1.2f)); }
+                yield return Wait(beat[i]);
+            }
+            endHug = 8;
+            yield return Wait(0.6f);
             yield return SayAndWait("end1");
             StartCoroutine(FadeVal(v => endA1 = v, 1.2f));
             yield return SayAndWait("end2");
@@ -723,6 +733,10 @@ namespace MirrorRun
                 yield return SayAndWait("secret");
                 yield return Wait(1.5f);
             }
+            // let go a little, look out together, and settle
+            endHug = 12; yield return Wait(0.8f);
+            endHug = 13; yield return Wait(1.0f);
+            endHug = 14; yield return Wait(0.6f);
             yield return FadeVal(v => creditsA = v, 1.5f);
             yield return Wait(3.5f);
             if (bestTime <= 0 || finalTime < bestTime) { bestTime = finalTime; PlayerPrefs.SetFloat("mr_best", bestTime); PlayerPrefs.Save(); }
@@ -1377,21 +1391,33 @@ namespace MirrorRun
             Fill(new Rect(0, horizon, W, Mathf.Max(1, H / 540f)), new Color(1f, 0.9f, 0.75f, a * 0.7f));
 
             // the two of them walk in from either side and meet in the middle
-            float h = H * 0.25f, foot = horizon + H * 0.055f;
-            float k = endWalk;
-            float mx = Mathf.Lerp(W * 0.1f, W / 2 - h * 0.33f, k), ex = Mathf.Lerp(W * 0.9f, W / 2 + h * 0.33f, k);
-            int f = Mathf.FloorToInt(Time.time * 9f) % 8;
-            var mt = k < 1 ? minaWalk[f] : minaIdle; var et = k < 1 ? eliWalk[(f + 4) % 8] : eliIdle;
+            float h = H * 0.32f, foot = horizon + H * 0.07f;
             Color kc = new Color(1, 1, 1, a), rc = new Color(0.85f, 0.75f, 1f, a * 0.22f);
-            DrawKidTex(mt, mx, foot, h, false, rc, true);
-            DrawKidTex(et, ex, foot, h, k < 1, rc, true);   // side by side, both facing the sunrise road ahead: siblings, hand in hand
-            DrawKidTex(mt, mx, foot, h, false, kc);
-            DrawKidTex(et, ex, foot, h, k < 1, kc);
-            // where their hands meet
+            float hugH = h * 1.05f;
+            // warm light behind them once they are together
             if (endHands > 0)
             {
                 float p = 0.85f + 0.15f * Mathf.Sin(Time.time * 2.2f);
-                DrawSprite(new Rect(W / 2 - h * 0.35f * p, foot - h * 0.5f - h * 0.35f * p, h * 0.7f * p, h * 0.7f * p), Art.Glow, new Color(1f, 0.93f, 0.8f, a * endHands * 0.75f));
+                DrawSprite(new Rect(W / 2 - h * 0.6f * p, foot - h * 0.55f - h * 0.6f * p, h * 1.2f * p, h * 1.2f * p), Art.Glow, new Color(1f, 0.9f, 0.75f, a * endHands * 0.45f));
+            }
+            if (endHug < 0)
+            {
+                // Eli walks in from the left, Mina from the right, and they stop where the reunion begins
+                float k = endWalk, wh = hugH * 0.92f;
+                float ex = Mathf.Lerp(W * 0.08f, W / 2 - hugH * 0.35f, k), mx = Mathf.Lerp(W * 0.92f, W / 2 + hugH * 0.36f, k);
+                int f = Mathf.FloorToInt(Time.time * 9f) % 8;
+                var mt = k < 1 ? minaWalk[f] : minaIdle; var et = k < 1 ? eliWalk[(f + 4) % 8] : eliIdle;
+                DrawKidTex(et, ex, foot, wh, false, rc, true);
+                DrawKidTex(mt, mx, foot, wh, true, rc, true);
+                DrawKidTex(et, ex, foot, wh, false, kc);
+                DrawKidTex(mt, mx, foot, wh, true, kc);
+            }
+            else
+            {
+                if (hugTex == null) { hugTex = new Texture2D[15]; for (int i = 0; i < 15; i++) hugTex[i] = Resources.Load<Texture2D>("Sprites/Hug/hug" + i.ToString("00")); }
+                int fr = endHug == 8 ? 8 + Mathf.FloorToInt(Time.time / 0.32f) % 4 : Mathf.Clamp(endHug, 0, 14);   // 8..11 is the held hug, looping
+                DrawKidTex(hugTex[fr], W / 2, foot, hugH, false, rc, true);
+                DrawKidTex(hugTex[fr], W / 2, foot, hugH, false, kc);
             }
 
             // the last lines, then the title
