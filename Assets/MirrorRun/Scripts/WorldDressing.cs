@@ -210,6 +210,7 @@ namespace MirrorRun
             }
             if (L.scene == "crack") Nebula(rnd);
 
+            if (painted && L.scene != "crack") return;   // the painting replaces rooms, skylines and props
             switch (L.scene)
             {
                 case "door": if (!painted) FrontDoor(); break;
