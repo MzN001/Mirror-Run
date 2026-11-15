@@ -36,6 +36,23 @@ namespace MirrorRun
 
         bool IsOutdoor() => !IsInterior(L.scene) && L.scene != "crack";
 
+        // The painted backdrops from the character sheet: golden forest for Mina, purple ruins for Eli.
+        bool painted;
+        bool PaintedBackdrop()
+        {
+            var s = Resources.Load<Sprite>("Sprites/Bg/" + (eli ? "dark" : "light"));
+            if (s == null) return false;
+            foreach (Transform c in farT) Destroy(c.gameObject);     // the painting has its own sky, sun and moon
+            float h = g.H + 7f, w = h * s.bounds.size.x / s.bounds.size.y;
+            int i = 0;
+            for (float x = -40; x < g.W + 40; x += w, i++)
+            {
+                var sr = QA("paint", s, Color.white, x + w / 2, h / 2 - 0.3f, w + 0.02f, h, -98, false, 0, farT);
+                sr.flipX = (i & 1) == 1;   // mirror every other panel so the edges meet seamlessly
+            }
+            return true;
+        }
+
         // Mina's world and Eli's world are the same place in two seasons: grass and snow, sand and stone.
         string TerrainSet()
         {
@@ -182,7 +199,7 @@ namespace MirrorRun
             var rnd = new System.Random(seed + 7);
 
             bool outside = !IsInterior(L.scene) && L.scene != "crack";
-            if (outside)
+            if (outside && !painted)
             {
                 Clouds(rnd, L.storm ? 9 : 7);
                 if (!L.storm) Rays();
@@ -193,7 +210,7 @@ namespace MirrorRun
 
             switch (L.scene)
             {
-                case "door": FrontDoor(); break;
+                case "door": if (!painted) FrontDoor(); break;
                 case "stairs": Wall(); Stairs(); break;
                 case "kitchen": Wall(); Kitchen(); break;
                 case "hall": Wall(); Hallway(); break;
