@@ -12,15 +12,15 @@ e_intro1.wav   ELI:   Mina? It's so dark... why is everything upside down?
 m_l1.wav   MINA:  It's our house... but it's too bright. Like a summer that never ends.
 e_l1.wav   ELI:   Our house. But cold. Like nobody's lived here in years.
 m_l1win.wav   MINA:  Did you feel that? The thread... it pulled.
-e_l2.wav   ELI:   Every time I step forward, something pulls me back.
-m_l2.wav   MINA:  It's like you're walking away from me. But you're not... are you?
+e_l2.wav   ELI:   Race you, Mina! You go up, I go down. First one to the middle wins!
+m_l2.wav   MINA:  You always cheat. ...Fine. I'll let you win. Like always.
 m_l3.wav   MINA:  Mum's kitchen. Careful, Eli. You always touch the knives.
 e_l3.wav   ELI:   Jump first, then dash! Like when we raced down the hall.
 e_l4.wav   ELI:   A lever. If I pull it... does a door open for you?
 m_l4.wav   MINA:  A door just opened by itself. Was that you?
 m_l5.wav   MINA:  You were always scared of heights.
 e_l5.wav   ELI:   Then I'll light the way. You did it for me. Every night.
-m_l6.wav   MINA:  These streets feel different. Like the walls are thinner here.
+m_l6.wav   MINA:  The way home from school. You jumped in every single puddle.
 e_rift.wav   ELI:   Mina... we're walking the same way. For the first time.
 m_rift.wav   MINA:  I can feel you. Right beside me.
 m_l7.wav   MINA:  The storm is back! Don't stop, Eli. Run!
@@ -40,3 +40,7 @@ e_call1.wav   ELI:   Mina?!
 e_call2.wav   ELI:   Mina, where did you go?
 m_call1.wav   MINA:  Eli!
 m_call2.wav   MINA:  Eli, hold on!
+m_mem_stairs.wav   MINA:  You always raced me up the stairs. I let you win. Every single time.
+e_mem_light.wav   ELI:   You left the hall light on for me. You said you didn't... but you always did.
+m_mem_stars.wav   MINA:  We counted stars on the roof. You always lost count at eleven, and started again.
+e_mem_rain.wav   ELI:   Walking home in the rain, you gave me the umbrella. You got soaked. You just laughed.

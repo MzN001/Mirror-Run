@@ -33,13 +33,14 @@ namespace MirrorRun
             ["L1"] = new[] {
                 new Line("m_l1", M, "It's our house... but it's too bright. Like a summer that never ends."),
                 new Line("e_l1", E, "Our house. But cold. Like nobody's lived here in years."),
+                new Line("e_mem1", E, "Your shoes were always next to mine. Even when we fought."),
             },
             ["L1_win"] = new[] {
                 new Line("m_l1win", M, "Did you feel that? The thread... it pulled."),
             },
             ["L2"] = new[] {
-                new Line("e_l2", E, "Every time I step forward, something pulls me back."),
-                new Line("m_l2", M, "It's like you're walking away from me. But you're not... are you?"),
+                new Line("e_l2", E, "Race you, Mina! You go up, I go down. First one to the middle wins!"),
+                new Line("m_l2", M, "You always cheat. ...Fine. I'll let you win. Like always."),
             },
             ["L3"] = new[] {
                 new Line("m_l3", M, "Mum's kitchen. Careful, Eli. You always touch the knives."),
@@ -54,7 +55,7 @@ namespace MirrorRun
                 new Line("e_l5", E, "Then I'll light the way. You did it for me. Every night."),
             },
             ["L6"] = new[] {
-                new Line("m_l6", M, "These streets feel different. Like the walls are thinner here."),
+                new Line("m_l6", M, "The way home from school. You jumped in every single puddle."),
             },
             ["rift"] = new[] {
                 new Line("e_rift", E, "Mina... we're walking the same way. For the first time."),
@@ -68,6 +69,10 @@ namespace MirrorRun
                 new Line("e_l8", E, "There. The light in the middle."),
                 new Line("m_l8", M, "Come home, Eli."),
             },
+            ["mem_stairs"] = new[] { new Line("m_mem_stairs", M, "You always raced me up the stairs. I let you win. Every single time.") },
+            ["mem_light"] = new[] { new Line("e_mem_light", E, "You left the hall light on for me. You said you didn't... but you always did.") },
+            ["mem_stars"] = new[] { new Line("m_mem_stars", M, "We counted stars on the roof. You always lost count at eleven, and started again.") },
+            ["mem_rain"] = new[] { new Line("e_mem_rain", E, "Walking home in the rain, you gave me the umbrella. You got soaked. You just laughed.") },
             ["mem1"] = new[] { new Line("e_mem1", E, "Your shoes were always next to mine. Even when we fought.") },
             ["mem2"] = new[] { new Line("m_mem2", M, "You blew out my candle by accident. I pretended to be mad.") },
             ["mem3"] = new[] { new Line("e_mem3", E, "You said if the thunder came, we just hold on. That's all.") },

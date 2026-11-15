@@ -642,7 +642,7 @@ namespace MirrorRun
             yield return Wait(1.0f);
             yield return Fade(1, 0.45f);
             var prev = L;
-            if (prev.memory != null) yield return InterludeSeq(prev.memory);
+            if (prev.memory != null) yield return InterludeSeq(prev.memory, prev.memScene);
             levelDeaths = 0;
             LoadLevel(li + 1);
             ShowBanner();
@@ -651,11 +651,11 @@ namespace MirrorRun
             yield return Fade(0, 0.45f);
         }
 
-        IEnumerator InterludeSeq(string[] lines)
+        IEnumerator InterludeSeq(string[] lines, string scene = null)
         {
             st = St.Interlude;
             interLines = lines; interT = 0; interIdx++;
-            Say(Story.MemoryScene(interIdx), 2.6f);
+            Say(scene ?? Story.MemoryScene(interIdx), 2.6f);
             float done = 99f;
             while (true)
             {
@@ -1532,7 +1532,7 @@ namespace MirrorRun
                 Fill(new Rect(0, 0, W, H), Color.black);
                 float a = Mathf.Clamp01(interT / 1f) * Mathf.Clamp01((7.5f - interT) / 0.5f);
                 // two lights drifting closer with every memory
-                float gap = Mathf.Lerp(0.32f, 0.04f, interIdx / 4f) * W;
+                float gap = Mathf.Lerp(0.32f, 0.04f, interIdx / 7f) * W;
                 float dy = Mathf.Sin(Time.time * 1.3f) * 4;
                 var old = GUI.color;
                 GUI.color = Art.A(Pal.MinaAccent, a * 0.9f); GUI.DrawTexture(new Rect(W / 2 - gap / 2 - 9, H * 0.36f + dy, 18, 18), Art.Circle.texture);
