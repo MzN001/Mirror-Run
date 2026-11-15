@@ -23,7 +23,7 @@ namespace MirrorRun
         Vector2 handLocal = new Vector2(0.28f, 0.4f);
 
         static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
-        const float SpriteH = 1.3f;   // matches the collision box (0.9 tall) so heads never sink into ceilings   // world units for the full 96x128 pose image
+        const float SpriteH = 1.5f;   // matches the collision box (0.9 tall) so heads never sink into ceilings   // world units for the full 96x128 pose image
 
         public static SiblingView Create(Transform worldRoot, Body b, bool eli)
         {
@@ -119,15 +119,15 @@ namespace MirrorRun
             else if (!b.grounded) pose = b.v.y > 1.5f ? "jump" : "fall";
             else if (speed > 5.2f)
             {
-                phase += speed * dt * 1.5f;
-                bob = Mathf.Abs(Mathf.Sin(phase * Mathf.PI)) * 0.08f;
-                pose = "run" + (Mathf.FloorToInt(phase) % 3);
+                phase += speed * dt * 1.9f;
+                bob = 0f;
+                pose = "run" + (Mathf.FloorToInt(phase) % 8);
                 idleT = 0;
             }
             else if (speed > 0.5f)
             {
                 phase += speed * dt * 1.9f;
-                bob = Mathf.Abs(Mathf.Sin(phase * Mathf.PI)) * 0.05f;
+                bob = 0f;
                 pose = "walk" + (Mathf.FloorToInt(phase) % 8);
                 idleT = 0;
             }
@@ -146,7 +146,7 @@ namespace MirrorRun
             vis.localPosition = new Vector3(flinchT > 0 ? Mathf.Sin(Time.time * 60f) * 0.02f * flinchT : 0, -Body.HH + bob, 0);
             vis.localScale = new Vector3(b.face * squash.x, squash.y, 1);
             // painted art has no walk frames: lean into the run and sway with each step
-            float lean = b.grounded && speed > 0.5f ? -b.face * (2f + speed * 0.5f) + Mathf.Sin(phase * Mathf.PI * 2f) * 3f : (!b.grounded ? -b.face * 6f : 0f);
+            float lean = !b.grounded ? -b.face * 3f : 0f;   // the frames carry the run; just a touch of tilt in the air
             vis.localRotation = Quaternion.Slerp(vis.localRotation, Quaternion.Euler(0, 0, lean), dt * 12f);
 
             // hand: reach toward the seam when close

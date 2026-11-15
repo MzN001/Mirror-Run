@@ -27,6 +27,8 @@ namespace TextureTools
         static readonly (string token, TexProfile profile)[] PathRules =
         {
             ("/pixelart/", TexProfile.PixelArt),
+            ("/sprites/mina/", TexProfile.PixelArt),   // Mina and Eli are pixel art: keep them crisp
+            ("/sprites/eli/", TexProfile.PixelArt),
             ("_px.",       TexProfile.PixelArt),      // hero_px.png
             ("/critical/", TexProfile.Critical),
             ("_hq.",       TexProfile.Critical),      // logo_hq.png
