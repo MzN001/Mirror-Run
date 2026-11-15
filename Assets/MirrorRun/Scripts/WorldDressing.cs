@@ -359,79 +359,131 @@ namespace MirrorRun
             Color mem = eli ? new Color(0.78f, 0.74f, 1f, 0.92f) : new Color(1f, 0.9f, 0.72f, 0.95f);
             Color dark = eli ? new Color(0.2f, 0.18f, 0.38f, 0.92f) : new Color(0.32f, 0.18f, 0.12f, 0.92f);
             Color warm = eli ? new Color(0.65f, 0.8f, 1f) : new Color(1f, 0.8f, 0.45f);
-            for (float x = 7f; x < g.W - 3f; x += 15f)
+            // every memory stands on real ground: find a flat, open stretch under it, never over a pit
+            float dy = 0;
+            SpriteRenderer P(string n, Sprite s, Color c, float px, float py, float w, float h, int o = -80, bool add = false, float rot = 0) => Q(n, s, c, px, py + dy, w, h, o, add, rot);
+            void GL(float gx, float gy, float w, float h, float a, bool fl = false) => Glow(gx, gy + dy, w, h, a, fl);
+            void FR(float fx, float fy, float w, float h, bool fam) => Frame(fx, fy + dy, w, h, fam);
+            int Ground(float fx)
             {
+                int c = Mathf.FloorToInt(MX(fx));
+                if (c < 0 || c >= g.W) return -1;
+                for (int r = 1; r < g.H - 1; r++) if (g.Solid(c, r - 1) && !g.Solid(c, r)) return r;
+                return -1;
+            }
+            bool Open(float fx, int r0) { int c = Mathf.FloorToInt(MX(fx)); for (int k = 0; k < 4; k++) if (g.Solid(c, r0 + k)) return false; return true; }
+
+            for (float x0 = 6f; x0 < g.W - 6f; x0 += 15f)
+            {
+                float x = x0; bool ok = false;
+                for (int tries = 0; tries < 9 && !ok; tries++)
+                {
+                    x = x0 + tries;
+                    int r0 = Ground(x);
+                    if (r0 < 1) continue;
+                    ok = true;
+                    for (float sx = x - 1.2f; sx <= x + 3.8f && ok; sx += 0.5f)
+                        if (Ground(sx) != r0 || !Open(sx, r0)) ok = false;
+                    if (ok) dy = r0 - 1;
+                }
+                if (!ok) continue;
                 switch (L.scene)
                 {
-                    case "door":   // two pairs of shoes by the front door, two coats on the hooks
-                        Q("doorFrame", Art.Px, dark, x, 2.6f, 1.9f, 3.2f, -86);
-                        Q("door", Art.Px, Art.A(mem, 0.55f), x, 2.55f, 1.55f, 3.0f, -85);
-                        Q("knob", Art.Circle, warm, x + 0.5f, 2.4f, 0.16f, 0.16f, -84);
-                        Q("mat", Art.Round, dark, x + 2.2f, 1.05f, 2f, 0.14f, -84);
-                        for (int i = 0; i < 4; i++) Q("shoe", Art.Round, i < 2 ? Pal.MinaCoat : Pal.EliCoat, x + 1.5f + i * 0.45f, 1.16f, 0.32f, 0.16f, -83);
-                        Q("hook", Art.Px, dark, x + 2.2f, 3.6f, 1.6f, 0.08f, -84);
-                        Q("coat", Art.Round, Pal.MinaCoat, x + 1.8f, 3.05f, 0.5f, 1.1f, -83);
-                        Q("coat", Art.Round, Pal.EliCoat, x + 2.6f, 3.0f, 0.45f, 1.0f, -83);
+                    case "door":   // the front door: two pairs of shoes on the mat, two coats on the hooks
+                    {
+                        Color wood = eli ? new Color(0.3f, 0.28f, 0.52f) : new Color(0.52f, 0.3f, 0.17f);
+                        Color woodL = Color.Lerp(wood, Color.white, 0.18f);
+                        P("doorShadow", Art.Glow, new Color(0, 0, 0, 0.35f), x, 2.5f, 2.6f, 3.8f, -87);
+                        P("doorFrame", Art.Px, dark, x, 2.55f, 1.85f, 3.1f, -86);
+                        P("door", Art.Px, wood, x, 2.5f, 1.5f, 3.0f, -85);
+                        for (int i = 0; i < 2; i++)
+                        {
+                            P("panel", Art.Px, woodL, x - 0.33f + i * 0.66f, 1.75f, 0.5f, 0.9f, -84);
+                            P("panel", Art.Px, woodL, x - 0.33f + i * 0.66f, 2.85f, 0.5f, 0.75f, -84);
+                        }
+                        P("doorWin", Art.Round, Art.A(warm, 0.85f), x, 3.6f, 0.9f, 0.4f, -84);
+                        GL(x, 3.6f, 2.2f, 1.6f, 0.35f);
+                        P("knob", Art.Circle, new Color(1f, 0.82f, 0.4f), x + 0.52f, 2.35f, 0.15f, 0.15f, -83);
+                        P("step", Art.Px, dark, x, 1.04f, 2.3f, 0.08f, -84);
+                        // porch light
+                        P("porch", Art.Round, Art.A(warm, 0.95f), x - 1.25f, 3.3f, 0.26f, 0.34f, -84);
+                        GL(x - 1.25f, 3.3f, 3f, 3f, 0.4f, true);
+                        // the mat and the two pairs of shoes
+                        P("mat", Art.Round, eli ? new Color(0.35f, 0.4f, 0.6f) : new Color(0.62f, 0.35f, 0.22f), x + 2.2f, 1.06f, 1.9f, 0.12f, -84);
+                        float[] sx = { 1.55f, 1.8f, 2.45f, 2.7f };
+                        for (int i = 0; i < 4; i++)
+                        {
+                            Color sc = i < 2 ? Pal.MinaCoat : Pal.EliCoat;
+                            P("shoe", Art.Round, Color.Lerp(sc, Color.black, 0.15f), x + sx[i], 1.17f, 0.24f, 0.15f, -83);
+                            P("toe", Art.Circle, Color.Lerp(sc, Color.white, 0.25f), x + sx[i] + 0.07f, 1.2f, 0.09f, 0.07f, -82);
+                        }
+                        // coat hooks
+                        P("rack", Art.Px, dark, x + 2.2f, 3.55f, 1.5f, 0.1f, -84);
+                        P("coat", Art.Round, Pal.MinaCoat, x + 1.8f, 3.0f, 0.5f, 1.05f, -83);
+                        P("scarf", Art.Px, Pal.MinaScarf, x + 1.8f, 3.25f, 0.5f, 0.1f, -82);
+                        P("coat", Art.Round, Pal.EliCoat, x + 2.6f, 2.95f, 0.45f, 0.95f, -83);
+                        P("scarf", Art.Px, Pal.EliScarf, x + 2.6f, 3.2f, 0.45f, 0.1f, -82);
                         break;
+                    }
                     case "stairs":   // the race up the stairs at bedtime
                         for (int i = 0; i < 5; i++)
                         {
                             float sh = (i + 1) * 0.5f;
-                            Q("step", Art.Px, Art.A(dark, 0.75f), x + i * 0.7f, 1 + sh / 2, 0.72f, sh, -86);
-                            Q("nose", Art.Px, mem, x + i * 0.7f, 1 + sh, 0.72f, 0.07f, -85);
+                            P("step", Art.Px, Art.A(dark, 0.75f), x + i * 0.7f, 1 + sh / 2, 0.72f, sh, -86);
+                            P("nose", Art.Px, mem, x + i * 0.7f, 1 + sh, 0.72f, 0.07f, -85);
                         }
-                        Q("rail", Art.Px, mem, x + 1.4f, 3.3f, 3.9f, 0.09f, -85, false, 35f);
-                        Frame(x + 4.8f, 3.6f, 0.9f, 0.75f, true);
+                        P("rail", Art.Px, mem, x + 1.4f, 3.3f, 3.9f, 0.09f, -85, false, 35f);
+                        FR(x + 4.8f, 3.6f, 0.9f, 0.75f, true);
                         break;
                     case "kitchen":   // the birthday cake: two candles, only one blown out
-                        Q("table", Art.Px, dark, x, 2.2f, 2.6f, 0.16f, -85);
-                        Q("leg", Art.Px, dark, x - 1.1f, 1.6f, 0.12f, 1.2f, -85);
-                        Q("leg", Art.Px, dark, x + 1.1f, 1.6f, 0.12f, 1.2f, -85);
-                        Q("cake", Art.Round, mem, x, 2.6f, 1.1f, 0.6f, -84);
-                        Q("icing", Art.Px, Pal.MinaCoat, x, 2.78f, 1.1f, 0.1f, -83);
-                        Q("candle", Art.Px, Pal.MinaScarf, x - 0.22f, 3.1f, 0.07f, 0.34f, -83);
-                        Q("candle", Art.Px, Pal.EliScarf, x + 0.22f, 3.1f, 0.07f, 0.34f, -83);
-                        Q("flame", Art.Circle, warm, x - 0.22f, 3.36f, 0.1f, 0.16f, -82);
-                        Glow(x - 0.22f, 3.36f, 1.6f, 1.6f, 0.55f, true);
-                        Q("cord", Art.Px, dark, x, 5.6f, 0.05f, 1.6f, -85);
-                        Q("pendant", Art.Tri, Art.A(warm, 0.9f), x, 4.7f, 0.9f, 0.5f, -84, false, 180);
-                        Glow(x, 4.3f, 4f, 3.5f, 0.2f);
+                        P("table", Art.Px, dark, x, 2.2f, 2.6f, 0.16f, -85);
+                        P("leg", Art.Px, dark, x - 1.1f, 1.6f, 0.12f, 1.2f, -85);
+                        P("leg", Art.Px, dark, x + 1.1f, 1.6f, 0.12f, 1.2f, -85);
+                        P("cake", Art.Round, mem, x, 2.6f, 1.1f, 0.6f, -84);
+                        P("icing", Art.Px, Pal.MinaCoat, x, 2.78f, 1.1f, 0.1f, -83);
+                        P("candle", Art.Px, Pal.MinaScarf, x - 0.22f, 3.1f, 0.07f, 0.34f, -83);
+                        P("candle", Art.Px, Pal.EliScarf, x + 0.22f, 3.1f, 0.07f, 0.34f, -83);
+                        P("flame", Art.Circle, warm, x - 0.22f, 3.36f, 0.1f, 0.16f, -82);
+                        GL(x - 0.22f, 3.36f, 1.6f, 1.6f, 0.55f, true);
+                        P("cord", Art.Px, dark, x, 5.6f, 0.05f, 1.6f, -85);
+                        P("pendant", Art.Tri, Art.A(warm, 0.9f), x, 4.7f, 0.9f, 0.5f, -84, false, 180);
+                        GL(x, 4.3f, 4f, 3.5f, 0.2f);
                         break;
                     case "hall":   // the hall light she always left on for him
-                        Q("doorFrame", Art.Px, dark, x + 2.5f, 2.5f, 1.6f, 3.0f, -86);
-                        Q("door", Art.Px, Art.A(mem, 0.45f), x + 2.5f, 2.45f, 1.3f, 2.8f, -85);
-                        Q("lamp", Art.Round, Art.A(warm, 0.95f), x, 3.6f, 0.5f, 0.35f, -84);
-                        Q("stem", Art.Px, dark, x, 3.3f, 0.08f, 0.35f, -84);
-                        Glow(x, 3.4f, 5f, 5f, 0.4f, true);
-                        Q("switch", Art.Px, mem, x + 1.2f, 2.6f, 0.18f, 0.28f, -84);
+                        P("doorFrame", Art.Px, dark, x + 2.5f, 2.5f, 1.6f, 3.0f, -86);
+                        P("door", Art.Px, Art.A(mem, 0.45f), x + 2.5f, 2.45f, 1.3f, 2.8f, -85);
+                        P("lamp", Art.Round, Art.A(warm, 0.95f), x, 3.6f, 0.5f, 0.35f, -84);
+                        P("stem", Art.Px, dark, x, 3.3f, 0.08f, 0.35f, -84);
+                        GL(x, 3.4f, 5f, 5f, 0.4f, true);
+                        P("switch", Art.Px, mem, x + 1.2f, 2.6f, 0.18f, 0.28f, -84);
                         break;
                     case "roof":   // counting stars: he always lost count at eleven
-                        Q("moon", Art.Circle, Art.A(mem, 0.95f), x + 1.5f, 7.6f, 0.9f, 0.9f, -88);
-                        Glow(x + 1.5f, 7.6f, 3.5f, 3.5f, 0.35f);
+                        P("moon", Art.Circle, Art.A(mem, 0.95f), x + 1.5f, 7.6f, 0.9f, 0.9f, -88);
+                        GL(x + 1.5f, 7.6f, 3.5f, 3.5f, 0.35f);
                         for (int i = 0; i < 11; i++)
                         {
                             float a = i / 11f * Mathf.PI * 2, r = 1.2f + (i % 3) * 0.5f;
-                            Q("star", Art.Glow, Art.A(warm, 0.9f), x - 1.5f + Mathf.Cos(a) * r, 6.6f + Mathf.Sin(a) * r * 0.6f, 0.35f, 0.35f, -87, true);
+                            P("star", Art.Glow, Art.A(warm, 0.9f), x - 1.5f + Mathf.Cos(a) * r, 6.6f + Mathf.Sin(a) * r * 0.6f, 0.35f, 0.35f, -87, true);
                         }
-                        Q("atticWin", Art.Px, dark, x + 4f, 3.2f, 1.2f, 1.2f, -86);
-                        Q("atticLit", Art.Px, Art.A(warm, 0.7f), x + 4f, 3.2f, 0.95f, 0.95f, -85);
+                        P("atticWin", Art.Px, dark, x + 4f, 3.2f, 1.2f, 1.2f, -86);
+                        P("atticLit", Art.Px, Art.A(warm, 0.7f), x + 4f, 3.2f, 0.95f, 0.95f, -85);
                         break;
                     case "street":   // walking home in the rain under one umbrella
-                        Q("pole", Art.Px, dark, x, 3.0f, 0.12f, 4f, -86);
-                        Q("lampHead", Art.Round, Art.A(warm, 0.95f), x, 5.05f, 0.5f, 0.3f, -85);
-                        Glow(x, 4.6f, 4f, 4.5f, 0.35f, true);
-                        Q("umbrella", Art.Tri, Pal.MinaCoat, x + 3f, 2.9f, 1.6f, 0.7f, -84);
-                        Q("handle", Art.Px, dark, x + 3f, 2.0f, 0.06f, 1.6f, -84);
-                        Q("puddle", Art.Round, Art.A(warm, 0.45f), x + 2.4f, 1.04f, 1.6f, 0.1f, -83);
-                        Q("puddle", Art.Round, Art.A(warm, 0.35f), x + 5.2f, 1.04f, 1.0f, 0.08f, -83);
+                        P("pole", Art.Px, dark, x, 3.0f, 0.12f, 4f, -86);
+                        P("lampHead", Art.Round, Art.A(warm, 0.95f), x, 5.05f, 0.5f, 0.3f, -85);
+                        GL(x, 4.6f, 4f, 4.5f, 0.35f, true);
+                        P("umbrella", Art.Tri, Pal.MinaCoat, x + 3f, 2.9f, 1.6f, 0.7f, -84);
+                        P("handle", Art.Px, dark, x + 3f, 2.0f, 0.06f, 1.6f, -84);
+                        P("puddle", Art.Round, Art.A(warm, 0.45f), x + 2.4f, 1.04f, 1.6f, 0.1f, -83);
+                        P("puddle", Art.Round, Art.A(warm, 0.35f), x + 5.2f, 1.04f, 1.0f, 0.08f, -83);
                         break;
                     case "storm":   // the blanket fort: if the thunder comes, don't let go
-                        Q("fort", Art.Tri, Art.A(eli ? new Color(0.45f, 0.42f, 0.8f) : new Color(0.62f, 0.4f, 0.55f), 0.95f), x, 1.9f, 2.4f, 1.8f, -85);
-                        Q("fortDoor", Art.Tri, Art.A(warm, 0.6f), x, 1.55f, 0.8f, 1.1f, -84);
-                        Glow(x, 1.6f, 3f, 2.4f, 0.45f, true);
-                        Q("winFrame", Art.Px, dark, x + 3.5f, 4.2f, 1.6f, 1.6f, -86);
-                        Q("winSky", Art.Px, Art.A(mem, 0.55f), x + 3.5f, 4.2f, 1.35f, 1.35f, -85);
-                        Q("winBar", Art.Px, dark, x + 3.5f, 4.2f, 0.07f, 1.35f, -84);
+                        P("fort", Art.Tri, Art.A(eli ? new Color(0.45f, 0.42f, 0.8f) : new Color(0.62f, 0.4f, 0.55f), 0.95f), x, 1.9f, 2.4f, 1.8f, -85);
+                        P("fortDoor", Art.Tri, Art.A(warm, 0.6f), x, 1.55f, 0.8f, 1.1f, -84);
+                        GL(x, 1.6f, 3f, 2.4f, 0.45f, true);
+                        P("winFrame", Art.Px, dark, x + 3.5f, 4.2f, 1.6f, 1.6f, -86);
+                        P("winSky", Art.Px, Art.A(mem, 0.55f), x + 3.5f, 4.2f, 1.35f, 1.35f, -85);
+                        P("winBar", Art.Px, dark, x + 3.5f, 4.2f, 0.07f, 1.35f, -84);
                         break;
                 }
             }
