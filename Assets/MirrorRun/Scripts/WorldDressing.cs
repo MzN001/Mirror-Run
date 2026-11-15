@@ -526,9 +526,7 @@ namespace MirrorRun
             // family photos above the sofa
             Frame(11.6f, 3.6f, 0.9f, 0.75f, true);
             Frame(13.0f, 3.75f, 0.7f, 0.9f, false);
-            // a little blanket fort and a plant by the window
-            Q("fort", Art.Tri, new Color(0.5f, 0.42f, 0.7f, 0.95f), 6.0f, 1.65f, 1.6f, 1.3f, -83);
-            Q("fortDoor", Art.Tri, new Color(1f, 0.85f, 0.5f, 0.5f), 6.0f, 1.4f, 0.5f, 0.8f, -82);
+            // a plant by the window
             Q("pot", Art.Round, new Color(0.7f, 0.4f, 0.28f), 2.8f, 1.25f, 0.45f, 0.5f, -82);
             Q("leaf", Art.Circle, new Color(0.35f, 0.55f, 0.3f), 2.8f, 1.75f, 0.8f, 0.7f, -83);
         }
