@@ -269,15 +269,32 @@ namespace MirrorRun
             });
             sim.eli.v.x = sim.mina.v.x = 0;
             if (!skip) yield return Lightning(1f);
-            if (!skip) yield return Beat("pro3", t => { sim.mina.face = -1; if (t < 0.1f) minaV.Squash(0.85f, 1.15f); });
+            // Mina catches his hand and pulls him back (pull frames: reach, grab, lean back)
+            if (!skip) yield return Beat("pro3", t =>
+            {
+                sim.mina.face = -1;
+                sim.mina.p.x = Mathf.Lerp(8.2f, 7.75f, Mathf.SmoothStep(0, 1, t / 0.5f));
+                minaV.pullFrame = t < 0.6f ? 1 + Mathf.Min(2, (int)(t / 0.2f)) : 4 + (int)(t * 6f) % 3;
+            });
+            // tug of war: he pulls toward the window, she pulls him home
             if (!skip) yield return Beat("pro4", t =>
             {
-                sim.eli.face = 1;   // he turns back to her
-                float tug = Mathf.Sin(t * 14f) * 0.08f;
-                sim.eli.p.x = 6.6f + tug; sim.mina.p.x = 8.2f + tug * 0.6f;
+                sim.eli.face = 1;   // he turns back to her, both of them pulling
+                float tug = Mathf.Sin(t * 14f) * 0.06f;
+                sim.eli.p.x = 6.75f + tug; sim.mina.p.x = 7.75f + tug;
+                eliV.pullFrame = 4 + (int)(t * 7f) % 3;
+                minaV.pullFrame = 4 + ((int)(t * 7f) + 1) % 3;
                 shake = Mathf.Max(shake, 0.08f);
             });
-            if (!skip) yield return Beat("pro5", t => { shake = Mathf.Max(shake, 0.12f); camOvSize = Mathf.Lerp(3.0f, 2.6f, t / 1.2f); });
+            if (!skip) yield return Beat("pro5", t =>
+            {
+                float tug = Mathf.Sin(t * 18f) * 0.08f;
+                sim.eli.p.x = 6.75f + tug; sim.mina.p.x = 7.75f + tug;
+                eliV.pullFrame = 5 + (int)(t * 9f) % 2;
+                minaV.pullFrame = 5 + ((int)(t * 9f) + 1) % 2;
+                shake = Mathf.Max(shake, 0.12f); camOvSize = Mathf.Lerp(3.0f, 2.6f, t / 1.2f);
+            });
+            minaV.pullFrame = eliV.pullFrame = -1;
 
             if (!skip)
             {
@@ -339,7 +356,8 @@ namespace MirrorRun
                 {
                     float k = Mathf.SmoothStep(0, 1, t / 1.4f);
                     camOvSize = Mathf.Lerp(2.6f, 7.5f, k);
-                    camOvPos = Vector2.Lerp(camOvPos, new Vector2((sim.mina.p.x + sim.eli.p.x) / 2f - half, 0), k);
+                    float hw = camOvSize * cam.aspect, mid = Mathf.Clamp((sim.mina.p.x + sim.eli.p.x) / 2f, hw, Mathf.Max(hw, LW - hw));   // never show past the edge of the house
+                    camOvPos = Vector2.Lerp(camOvPos, new Vector2(mid - half, 0), k);
                     crackLR.startColor = crackLR.endColor = new Color(0.95f, 0.85f, 1f, 1 - k);
                     yield return null;
                 }

@@ -15,6 +15,7 @@ namespace MirrorRun
         public float near;          // 0 = far apart, 1 = right across the seam from each other
         public bool talking;        // set by Game while this sibling's line is on screen
         public bool celebrate;      // set by Game on a win
+        public int pullFrame = -1;  // >= 0: show that frame of the pull animation
 
         Transform vis;
         SpriteRenderer body, glow, shadow, outline;
@@ -150,6 +151,7 @@ namespace MirrorRun
                 else pose = "idle";
             }
             if (talking && pose != "talk" && b.grounded && speed < 0.5f) pose = "talk";
+            if (pullFrame >= 0) pose = "pull" + Mathf.Clamp(pullFrame, 0, 7);   // set by the prologue's tug of war
             SetPose(pose);
 
             vis.localPosition = new Vector3(flinchT > 0 ? Mathf.Sin(Time.time * 60f) * 0.02f * flinchT : 0, -Body.HH + bob, 0);
