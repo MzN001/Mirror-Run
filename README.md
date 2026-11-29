@@ -26,3 +26,7 @@ but they always move in opposite directions.
 - `Assets/MirrorRun/Scripts/Sim.cs`: movement and puzzle rules (feel constants at the top)
 - `Assets/MirrorRun/Scripts/Synth.cs`: procedural music and sound effects
 - `MIRROR_RUN_DESIGN.md`: design notes, 3-day plan, judge strategy and pitch
+
+## Credits
+Original repository: [EndgameToxic1624/Mirror-Run](https://github.com/EndgameToxic1624/Mirror-Run) by @EndgameToxic1624.
+This copy is maintained by [@MzN001](https://github.com/MzN001).
